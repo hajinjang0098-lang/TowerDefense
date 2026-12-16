@@ -1,0 +1,3005 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>AEGIS DEFENSE - 전술 타워 디펜스</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Black+Ops+One&family=Noto+Sans+KR:wght@400;500;700;900&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+
+    <style>
+        /* 뷰포트 고정 및 브라우저 확대/축소 방지 */
+        html, body {
+            width: 100vw;
+            height: 100dvh;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+            background-color: #111511;
+            color: #e5e7eb;
+            font-family: 'Noto Sans KR', sans-serif;
+        }
+        .font-military {
+            font-family: 'Black Ops One', cursive;
+            letter-spacing: 0.05em;
+        }
+        .font-tactical {
+            font-family: 'Rajdhani', sans-serif;
+        }
+        .custom-scroll {
+            touch-action: pan-y;
+        }
+        .custom-scroll::-webkit-scrollbar {
+            width: 6px;
+        }
+        .custom-scroll::-webkit-scrollbar-track {
+            background: #141914;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: #475545;
+            border-radius: 3px;
+        }
+        .tactical-card {
+            background: linear-gradient(180deg, rgba(27, 33, 27, 0.96) 0%, rgba(17, 21, 17, 0.98) 100%);
+            border: 1px solid #3c473a;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+        }
+        .hazard-bar {
+            background: repeating-linear-gradient(
+                -45deg,
+                #d97706,
+                #d97706 6px,
+                #18181b 6px,
+                #18181b 12px
+            );
+        }
+        .titan-bar {
+            background: repeating-linear-gradient(
+                -45deg,
+                #dc2626,
+                #dc2626 6px,
+                #18181b 6px,
+                #18181b 12px
+            );
+        }
+        .btn-press {
+            transition: transform 0.1s ease, filter 0.15s ease;
+        }
+        .btn-press:active:not(:disabled) {
+            transform: scale(0.97);
+        }
+        @keyframes cratePulse {
+            0%, 100% { transform: scale(1) rotate(0deg); }
+            25% { transform: scale(1.06) rotate(-4deg); }
+            50% { transform: scale(1.09) rotate(4deg); }
+            75% { transform: scale(1.05) rotate(-3deg); }
+        }
+        .crate-anim {
+            animation: cratePulse 0.5s ease-in-out;
+        }
+    </style>
+</head>
+<body class="flex flex-col">
+
+    <!-- 상단 알림 토스트 -->
+    <div id="toast-area" class="fixed top-3 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-1.5 pointer-events-none w-11/12 max-w-md"></div>
+
+    <!-- =========================================================
+         1. 사령부 로비 화면
+    ========================================================= -->
+    <div id="lobby-screen" class="w-full h-full flex flex-col max-w-7xl mx-auto p-2 sm:p-4 gap-2.5 sm:gap-3 overflow-hidden">
+
+        <!-- 상단 헤더 -->
+        <header class="tactical-card rounded-xl px-3.5 py-2 sm:px-5 flex flex-wrap items-center justify-between gap-2 shrink-0 relative overflow-hidden">
+            <div class="absolute top-0 left-0 right-0 h-1 hazard-bar opacity-85"></div>
+
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-lg bg-[#273225] border border-[#566852] flex items-center justify-center shrink-0">
+                    <i class="fa-solid fa-shield-halved text-amber-400 text-lg"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-base sm:text-xl font-military text-stone-100">AEGIS DEFENSE</h1>
+                        <span class="text-[10px] font-tactical font-bold bg-emerald-950 text-emerald-300 border border-emerald-700/60 px-1.5 py-0.5 rounded">
+                            SAVE V3 READY
+                        </span>
+                    </div>
+                    <div class="flex items-center gap-1.5 mt-0.5 flex-wrap">
+                        <button type="button" onclick="openNicknameModal()" class="text-xs font-bold text-amber-300 hover:text-amber-200 flex items-center gap-1 bg-[#111511] px-2 py-0.5 rounded border border-[#3a4538] btn-press">
+                            <i class="fa-solid fa-user-shield text-[10px] text-amber-400"></i>
+                            <span id="lobby-nickname">사령관</span>
+                            <i class="fa-solid fa-pen text-[9px] text-stone-400 ml-0.5"></i>
+                        </button>
+                        <button type="button" onclick="copyFriendCode()" class="text-[11px] font-tactical font-bold text-stone-300 hover:text-white bg-[#171d17] px-2 py-0.5 rounded border border-[#3a4538] btn-press" title="친구 코드 복사">
+                            <span id="lobby-friendcode">#AG-4821</span>
+                            <i class="fa-regular fa-copy text-[10px] ml-1 text-stone-400"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 재화 및 유틸 버튼 -->
+            <div class="flex items-center gap-2">
+                <div class="flex items-center gap-1.5 bg-[#111511] border border-sky-700/50 px-2.5 py-1 rounded-lg">
+                    <i class="fa-solid fa-ticket text-sky-400 text-sm"></i>
+                    <div>
+                        <span class="text-[9px] text-stone-400 block leading-none">보급권</span>
+                        <span id="lobby-tickets" class="font-tactical font-bold text-sky-300 text-sm leading-tight">5</span>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-1.5 bg-[#111511] border border-amber-600/50 px-2.5 py-1 rounded-lg">
+                    <i class="fa-solid fa-gem text-amber-400 text-sm"></i>
+                    <div>
+                        <span class="text-[9px] text-stone-400 block leading-none">작전 젬</span>
+                        <span id="lobby-gems" class="font-tactical font-bold text-amber-300 text-sm leading-tight">700</span>
+                    </div>
+                </div>
+
+                <button type="button" id="btn-sound" onclick="toggleSound()" class="w-8 h-8 rounded-lg bg-[#20271f] hover:bg-[#2b342a] border border-[#445042] text-stone-200 flex items-center justify-center btn-press" title="사운드 전환">
+                    <i id="sound-icon" class="fa-solid fa-volume-high text-amber-400 text-xs"></i>
+                </button>
+
+                <button type="button" onclick="confirmResetSave()" class="px-2.5 h-8 rounded-lg bg-[#241818] hover:bg-[#342020] border border-red-800/70 text-red-300 text-[11px] font-bold flex items-center gap-1 btn-press" title="저장 데이터 초기화">
+                    <i class="fa-solid fa-rotate-left text-[10px]"></i>
+                    <span>초기화</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- 메인 2단 그리드 -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-2.5 sm:gap-3.5 flex-1 min-h-0">
+
+            <!-- 좌측: 출전 덱(4포탑 + 1타이탄) & 난이도 선택 -->
+            <div class="lg:col-span-5 flex flex-col gap-2.5 sm:gap-3 min-h-0">
+
+                <!-- 출전 덱 -->
+                <section class="tactical-card rounded-xl p-3 flex flex-col gap-2 shrink-0">
+                    <div class="flex items-center justify-between">
+                        <h2 class="text-xs sm:text-sm font-bold text-stone-100 flex items-center gap-1.5">
+                            <i class="fa-solid fa-crosshairs text-amber-400"></i>
+                            <span>출전 덱 편성</span>
+                            <span id="deck-badge" class="text-[11px] font-tactical bg-amber-500/20 text-amber-300 px-1.5 py-0.5 rounded border border-amber-500/40">0/4</span>
+                        </h2>
+                        <span class="text-[10px] text-stone-400">터렛 4기 + 타이탄 1기</span>
+                    </div>
+
+                    <div class="grid grid-cols-5 gap-1.5">
+                        <div id="lobby-turret-slots" class="col-span-4 grid grid-cols-4 gap-1.5"></div>
+                        <div id="lobby-titan-slot" class="col-span-1"></div>
+                    </div>
+
+                    <!-- 합동 지원 상태 표시 -->
+                    <div id="coop-active-banner" class="hidden rounded-lg px-2.5 py-1.5 bg-emerald-950/70 border border-emerald-600/60 flex items-center justify-between text-xs">
+                        <div class="flex items-center gap-1.5 truncate">
+                            <i class="fa-solid fa-handshake-angle text-emerald-400 shrink-0"></i>
+                            <span id="coop-banner-text" class="text-emerald-200 truncate">합동 지원 활성</span>
+                        </div>
+                        <button type="button" onclick="clearCoopSupport()" class="text-stone-300 hover:text-red-400 text-[11px] shrink-0 ml-2">
+                            <i class="fa-solid fa-xmark"></i> 해제
+                        </button>
+                    </div>
+                </section>
+
+                <!-- 난이도 선택 및 출격 -->
+                <section class="tactical-card rounded-xl p-3 flex flex-col justify-between gap-2.5 flex-1 min-h-0 overflow-y-auto custom-scroll">
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <h2 class="text-xs sm:text-sm font-bold text-stone-100 flex items-center gap-1.5">
+                                <i class="fa-solid fa-map-location-dot text-emerald-400"></i>
+                                <span>난이도 선택 및 출격</span>
+                            </h2>
+                            <span id="mode-tag" class="text-[10px] font-tactical font-bold px-2 py-0.5 rounded bg-stone-800 text-stone-300 border border-stone-600">SOLO</span>
+                        </div>
+
+                        <div class="flex flex-col gap-2">
+                            <button type="button" onclick="startMission('easy')" class="rounded-lg p-2.5 bg-[#182218] hover:bg-[#202e20] border border-emerald-700/60 hover:border-emerald-400 text-left flex items-center justify-between btn-press">
+                                <div>
+                                    <div class="flex items-center gap-2">
+                                        <span class="font-bold text-emerald-400 text-xs sm:text-sm">쉬움 (EASY)</span>
+                                        <span class="text-[10px] font-tactical font-bold bg-emerald-950 text-emerald-300 border border-emerald-700/50 px-1.5 py-0.5 rounded">10 WAVES</span>
+                                    </div>
+                                    <p class="text-[10px] text-stone-400 mt-0.5">초기 자금 280$ • 표준 장갑 적군 • 입문 작전</p>
+                                </div>
+                                <div class="text-right shrink-0 pl-2 font-tactical text-xs">
+                                    <span class="text-amber-300 font-bold block"><i class="fa-solid fa-gem text-[10px] mr-0.5"></i>+160</span>
+                                    <span class="text-sky-300"><i class="fa-solid fa-ticket text-[9px] mr-0.5"></i>+1</span>
+                                </div>
+                            </button>
+
+                            <button type="button" onclick="startMission('normal')" class="rounded-lg p-2.5 bg-[#221e16] hover:bg-[#2d271c] border border-amber-700/60 hover:border-amber-400 text-left flex items-center justify-between btn-press">
+                                <div>
+                                    <div class="flex items-center gap-2">
+                                        <span class="font-bold text-amber-400 text-xs sm:text-sm">보통 (NORMAL)</span>
+                                        <span class="text-[10px] font-tactical font-bold bg-amber-950 text-amber-300 border border-amber-700/50 px-1.5 py-0.5 rounded">15 WAVES</span>
+                                    </div>
+                                    <p class="text-[10px] text-stone-400 mt-0.5">초기 자금 250$ • 강화 기갑 • 중장갑 전차 등장</p>
+                                </div>
+                                <div class="text-right shrink-0 pl-2 font-tactical text-xs">
+                                    <span class="text-amber-300 font-bold block"><i class="fa-solid fa-gem text-[10px] mr-0.5"></i>+320</span>
+                                    <span class="text-sky-300"><i class="fa-solid fa-ticket text-[9px] mr-0.5"></i>+2</span>
+                                </div>
+                            </button>
+
+                            <button type="button" onclick="startMission('hard')" class="rounded-lg p-2.5 bg-[#251717] hover:bg-[#321e1e] border border-red-800/70 hover:border-red-400 text-left flex items-center justify-between btn-press">
+                                <div>
+                                    <div class="flex items-center gap-2">
+                                        <span class="font-bold text-red-400 text-xs sm:text-sm">어려움 (HARD)</span>
+                                        <span class="text-[10px] font-tactical font-bold bg-red-950 text-red-300 border border-red-700/50 px-1.5 py-0.5 rounded">20 WAVES</span>
+                                    </div>
+                                    <p class="text-[10px] text-stone-400 mt-0.5">초기 자금 240$ • 고강도 장갑 • 다수 보스 편대</p>
+                                </div>
+                                <div class="text-right shrink-0 pl-2 font-tactical text-xs">
+                                    <span class="text-amber-300 font-bold block"><i class="fa-solid fa-gem text-[10px] mr-0.5"></i>+600</span>
+                                    <span class="text-sky-300"><i class="fa-solid fa-ticket text-[9px] mr-0.5"></i>+3</span>
+                                </div>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="pt-2 border-t border-[#313a30] flex justify-between text-[11px] text-stone-400">
+                        <span>누적 격파: <strong id="stat-kills" class="text-stone-200 font-tactical text-xs">0</strong></span>
+                        <span>승리 횟수: <strong id="stat-wins" class="text-emerald-400 font-tactical text-xs">0</strong></span>
+                        <span>최고 웨이브: <strong id="stat-wave" class="text-amber-400 font-tactical text-xs">0</strong></span>
+                    </div>
+                </section>
+            </div>
+
+            <!-- 우측: 4개 탭 (병기고 / 타이탄 / 보급소 / 전우·멀티) -->
+            <section class="lg:col-span-7 tactical-card rounded-xl p-3 sm:p-4 flex flex-col gap-2.5 min-h-0">
+                <div class="grid grid-cols-4 gap-1.5 bg-[#101410] p-1 rounded-lg border border-[#30392f] shrink-0">
+                    <button type="button" id="tab-btn-armory" onclick="switchTab('armory')" class="py-1.5 px-2 rounded-md text-xs font-bold flex items-center justify-center gap-1.5 bg-amber-600 text-stone-950 btn-press">
+                        <i class="fa-solid fa-gun"></i>
+                        <span>병기고</span>
+                    </button>
+                    <button type="button" id="tab-btn-titans" onclick="switchTab('titans')" class="py-1.5 px-2 rounded-md text-xs font-bold flex items-center justify-center gap-1.5 text-stone-300 hover:bg-[#1b211a] btn-press">
+                        <i class="fa-solid fa-robot text-red-400"></i>
+                        <span>타이탄</span>
+                    </button>
+                    <button type="button" id="tab-btn-gacha" onclick="switchTab('gacha')" class="py-1.5 px-2 rounded-md text-xs font-bold flex items-center justify-center gap-1.5 text-stone-300 hover:bg-[#1b211a] btn-press">
+                        <i class="fa-solid fa-box-open text-sky-400"></i>
+                        <span>보급소</span>
+                    </button>
+                    <button type="button" id="tab-btn-social" onclick="switchTab('social')" class="py-1.5 px-2 rounded-md text-xs font-bold flex items-center justify-center gap-1.5 text-stone-300 hover:bg-[#1b211a] btn-press">
+                        <i class="fa-solid fa-users text-emerald-400"></i>
+                        <span>전우/멀티</span>
+                    </button>
+                </div>
+
+                <!-- 탭 1: 병기고 (6종 타워) -->
+                <div id="panel-armory" class="flex-1 min-h-0 flex flex-col gap-2">
+                    <div class="flex items-center justify-between text-[11px] text-stone-400 shrink-0">
+                        <span>타워 해금/강화 및 4칸 출전 덱 장착</span>
+                        <span>중복 획득 시 파편(샤드)으로 자동 개량</span>
+                    </div>
+                    <div id="armory-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 overflow-y-auto custom-scroll pr-1 flex-1 min-h-0"></div>
+                </div>
+
+                <!-- 탭 2: 타이탄 (3종 타이탄) -->
+                <div id="panel-titans" class="hidden flex-1 min-h-0 flex flex-col gap-2">
+                    <div class="flex items-center justify-between text-[11px] text-stone-400 shrink-0">
+                        <span class="text-red-300">전투 중 타이탄 투하 및 궁극기 발동 가능</span>
+                        <span>출전 슬롯: 1기</span>
+                    </div>
+                    <div id="titans-list" class="grid grid-cols-1 gap-2.5 overflow-y-auto custom-scroll pr-1 flex-1 min-h-0"></div>
+                </div>
+
+                <!-- 탭 3: 보급소 (뽑기) -->
+                <div id="panel-gacha" class="hidden flex-1 min-h-0 flex flex-col justify-between gap-2.5 overflow-y-auto custom-scroll pr-1">
+                    <div class="rounded-xl p-3.5 bg-gradient-to-br from-[#192118] via-[#131813] to-[#241716] border border-amber-600/40 relative overflow-hidden">
+                        <div class="absolute top-0 left-0 right-0 h-1 titan-bar opacity-80"></div>
+                        <div class="flex items-center justify-between gap-3">
+                            <div>
+                                <div class="flex items-center gap-2 mb-1">
+                                    <span class="text-[10px] font-tactical font-bold bg-red-600 text-white px-2 py-0.5 rounded">SUPPLY DROP</span>
+                                    <span class="text-xs font-tactical text-amber-300">천장: <strong id="gacha-pity">0 / 25</strong></span>
+                                </div>
+                                <h3 class="text-sm sm:text-base font-bold text-stone-100">군수품 보급 상자 투하</h3>
+                                <p class="text-[11px] text-stone-400 mt-0.5">보급권 또는 작전 젬으로 타워와 타이탄 코어를 획득합니다.</p>
+                            </div>
+                            <div id="gacha-box" class="w-16 h-16 rounded-xl bg-[#222921] border border-amber-500/50 flex flex-col items-center justify-center shrink-0">
+                                <i class="fa-solid fa-parachute-box text-2xl text-amber-400"></i>
+                                <span class="text-[9px] font-tactical text-stone-300 mt-1">CRATE</span>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2 mt-3">
+                            <button type="button" onclick="pullGacha(1)" class="py-2 px-3 rounded-lg bg-[#222921] hover:bg-[#2c362b] border border-amber-500/60 text-stone-100 font-bold text-xs flex flex-col items-center justify-center btn-press">
+                                <span>1회 뽑기</span>
+                                <span class="text-[10px] font-tactical text-amber-300 mt-0.5">보급권 1장 또는 젬 100</span>
+                            </button>
+                            <button type="button" onclick="pullGacha(10)" class="py-2 px-3 rounded-lg bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 text-stone-950 font-bold text-xs flex flex-col items-center justify-center btn-press">
+                                <span>10회 연속 뽑기 (희귀+ 보장)</span>
+                                <span class="text-[10px] font-tactical text-stone-950 font-extrabold mt-0.5">보급권 10장 또는 젬 900</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="flex-1 min-h-0 flex flex-col">
+                        <span class="text-[11px] font-bold text-stone-300 mb-1">최근 획득 보급</span>
+                        <div id="gacha-results" class="grid grid-cols-2 sm:grid-cols-5 gap-2 overflow-y-auto custom-scroll p-1.5 bg-[#101410] rounded-lg border border-[#2a3229] min-h-[105px]">
+                            <div class="col-span-full flex items-center justify-center text-xs text-stone-500 py-5">
+                                뽑기 버튼을 눌러 보급 상자를 열어보세요.
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 탭 4: 전우 / 멀티 -->
+                <div id="panel-social" class="hidden flex-1 min-h-0 flex flex-col gap-2.5 overflow-y-auto custom-scroll pr-1">
+                    <!-- 친구 추가 -->
+                    <div class="rounded-lg p-2.5 bg-[#141914] border border-[#323b31]">
+                        <div class="text-xs font-bold text-stone-100 mb-1.5">
+                            <i class="fa-solid fa-user-plus text-emerald-400 mr-1"></i>전우 추가 (닉네임 또는 #AG-코드)
+                        </div>
+                        <div class="flex gap-2">
+                            <input id="friend-input" type="text" placeholder="예: 철벽사령관 또는 #AG-2094" class="flex-1 bg-[#0d100d] border border-[#3e493c] focus:border-amber-500 rounded-lg px-2.5 py-1.5 text-xs text-stone-100 outline-none">
+                            <button type="button" onclick="addFriendEntry()" class="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-xs btn-press shrink-0">
+                                추가
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 로컬/탭 동기화 멀티 방 -->
+                    <div class="rounded-lg p-2.5 bg-[#181f18] border border-amber-600/40">
+                        <div class="flex items-center justify-between mb-1.5">
+                            <span class="text-xs font-bold text-amber-300">
+                                <i class="fa-solid fa-tower-broadcast mr-1"></i>협동 작전 방 (브라우저 탭/로컬 동기화)
+                            </span>
+                            <span id="room-status" class="text-[10px] font-tactical text-stone-400">OFFLINE</span>
+                        </div>
+                        <div id="room-create-row" class="flex flex-wrap items-center gap-2">
+                            <button type="button" onclick="createRoom()" class="px-3 py-1.5 rounded bg-amber-600 hover:bg-amber-500 text-stone-950 font-bold text-xs btn-press">
+                                방 생성
+                            </button>
+                            <input id="room-code-input" type="text" maxlength="6" placeholder="방 코드" class="w-24 bg-[#0d100d] border border-[#3e493c] rounded px-2 py-1.5 text-xs font-tactical uppercase text-stone-100 outline-none">
+                            <button type="button" onclick="joinRoomByCode()" class="px-3 py-1.5 rounded bg-[#232b22] hover:bg-[#2e382d] border border-[#495747] text-stone-100 font-bold text-xs btn-press">
+                                방 참가
+                            </button>
+                        </div>
+                        <div id="room-active-row" class="hidden mt-2 p-2 rounded bg-[#0f130f] border border-emerald-600/50 flex items-center justify-between text-xs gap-2">
+                            <div class="truncate">
+                                <span class="text-stone-400">코드:</span>
+                                <strong id="active-room-code" class="font-tactical text-amber-300 text-sm mx-1">----</strong>
+                                <span id="active-room-msg" class="text-emerald-300 text-[11px]">연결 대기 중</span>
+                            </div>
+                            <button type="button" onclick="leaveRoom()" class="text-red-400 hover:text-red-300 text-[11px] font-bold shrink-0">
+                                나가기
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 친구 목록 -->
+                    <div class="flex-1 min-h-0 flex flex-col">
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="text-xs font-bold text-stone-200">전우 목록 (<span id="friends-count">0</span>)</span>
+                            <span class="text-[10px] text-stone-400">합동 지원 선택 시 초기 자금 +80$ 및 주기 포격 지원</span>
+                        </div>
+                        <div id="friends-list" class="flex flex-col gap-1.5 overflow-y-auto custom-scroll flex-1 min-h-0"></div>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         2. 전장 게임 화면
+    ========================================================= -->
+    <div id="game-screen" class="hidden w-full h-full flex flex-col p-2 gap-1.5 overflow-hidden">
+
+        <!-- 상단 HUD -->
+        <header class="tactical-card rounded-lg px-2.5 py-1.5 sm:px-4 flex items-center justify-between gap-2 shrink-0">
+            <div class="flex items-center gap-2 sm:gap-3 flex-wrap">
+                <div class="flex items-center gap-1 bg-[#101410] px-2 py-1 rounded border border-red-800/60">
+                    <i class="fa-solid fa-heart text-red-500 text-xs"></i>
+                    <span id="hud-lives" class="font-tactical font-bold text-red-300 text-xs sm:text-sm">20</span>
+                </div>
+                <div class="flex items-center gap-1 bg-[#101410] px-2 py-1 rounded border border-amber-700/60">
+                    <i class="fa-solid fa-coins text-amber-400 text-xs"></i>
+                    <span id="hud-gold" class="font-tactical font-bold text-amber-300 text-xs sm:text-sm">280</span>
+                </div>
+                <div class="flex items-center gap-1 bg-[#101410] px-2 py-1 rounded border border-stone-700">
+                    <i class="fa-solid fa-skull text-stone-400 text-xs"></i>
+                    <span id="hud-wave" class="font-tactical font-bold text-stone-100 text-xs sm:text-sm">1/10</span>
+                </div>
+                <div class="hidden sm:flex items-center gap-1 bg-[#101410] px-2 py-1 rounded border border-emerald-800/60">
+                    <i class="fa-solid fa-crosshairs text-emerald-400 text-xs"></i>
+                    <span id="hud-score" class="font-tactical font-bold text-emerald-300 text-xs sm:text-sm">0</span>
+                </div>
+                <span id="hud-coop-chip" class="hidden text-[10px] font-bold bg-emerald-950 text-emerald-300 border border-emerald-600 px-2 py-0.5 rounded">
+                    합동 지원
+                </span>
+            </div>
+
+            <div class="flex items-center gap-1.5">
+                <button type="button" id="btn-next-wave" onclick="callNextWaveEarly()" class="hidden px-2 py-1 rounded bg-amber-600 hover:bg-amber-500 text-stone-950 font-bold text-[11px] btn-press">
+                    다음 웨이브 (+20$)
+                </button>
+                <button type="button" onclick="fitCanvasNow()" class="px-2 py-1 rounded bg-[#212820] hover:bg-[#2c362b] border border-[#475445] text-stone-200 text-[11px] btn-press" title="화면 맞춤">
+                    <i class="fa-solid fa-expand mr-1"></i>화면 맞춤
+                </button>
+                <button type="button" id="btn-speed" onclick="toggleSpeed()" class="px-2 py-1 rounded bg-[#212820] hover:bg-[#2c362b] border border-[#475445] text-amber-300 font-tactical font-bold text-xs btn-press">
+                    1x
+                </button>
+                <button type="button" id="btn-pause" onclick="togglePause()" class="w-7 h-7 rounded bg-[#212820] hover:bg-[#2c362b] border border-[#475445] text-stone-200 flex items-center justify-center btn-press" title="일시정지">
+                    <i id="pause-icon" class="fa-solid fa-pause text-[11px]"></i>
+                </button>
+                <button type="button" onclick="withdrawToLobby()" class="px-2.5 py-1 rounded bg-red-950 hover:bg-red-900 border border-red-700 text-red-200 text-[11px] font-bold btn-press">
+                    철수
+                </button>
+            </div>
+        </header>
+
+        <!-- 캔버스 호스트 영역 -->
+        <div id="canvas-host" class="relative flex-1 w-full min-h-0 rounded-lg overflow-hidden border border-[#3a4438] bg-[#101410] flex items-center justify-center">
+            <canvas id="battle-canvas"></canvas>
+
+            <!-- 방 핑 버튼 -->
+            <div id="room-ping-bar" class="hidden absolute top-2 left-2 z-10 flex gap-1.5">
+                <button type="button" onclick="sendRoomPing('화력 지원 요청!')" class="px-2 py-1 rounded bg-black/75 hover:bg-amber-950 border border-amber-500/60 text-amber-300 text-[10px] font-bold btn-press">
+                    <i class="fa-solid fa-bullhorn mr-1"></i>지원 핑
+                </button>
+                <button type="button" onclick="sendRoomPing('방어선 사수!')" class="px-2 py-1 rounded bg-black/75 hover:bg-emerald-950 border border-emerald-500/60 text-emerald-300 text-[10px] font-bold btn-press">
+                    <i class="fa-solid fa-shield mr-1"></i>사수 핑
+                </button>
+            </div>
+
+            <!-- 일시정지 오버레이 -->
+            <div id="pause-box" class="hidden absolute inset-0 bg-black/75 flex flex-col items-center justify-center z-20">
+                <i class="fa-solid fa-pause text-3xl text-amber-400 mb-2"></i>
+                <p class="font-military text-lg text-stone-100 mb-3">PAUSED</p>
+                <button type="button" onclick="togglePause()" class="px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-500 text-stone-950 font-bold text-xs btn-press">
+                    계속하기
+                </button>
+            </div>
+
+            <!-- 선택된 타워 / 타이탄 인스펙터 -->
+            <div id="inspector-box" class="hidden absolute bottom-2 left-1/2 -translate-x-1/2 z-20 tactical-card rounded-xl p-2.5 w-11/12 max-w-md border-amber-500/70">
+                <div class="flex items-center justify-between mb-2">
+                    <div class="flex items-center gap-2">
+                        <div id="insp-badge" class="w-8 h-8 rounded-lg bg-amber-700 flex items-center justify-center text-white text-xs">
+                            <i id="insp-icon" class="fa-solid fa-gun"></i>
+                        </div>
+                        <div>
+                            <div class="flex items-center gap-1.5">
+                                <span id="insp-title" class="font-bold text-stone-100 text-xs">타워</span>
+                                <span id="insp-lv" class="text-[10px] font-tactical font-bold bg-amber-500/20 text-amber-300 px-1.5 py-0.5 rounded">LV.1</span>
+                            </div>
+                            <p id="insp-info" class="text-[10px] text-stone-300 font-tactical">DMG 20 | RNG 160</p>
+                        </div>
+                    </div>
+                    <button type="button" onclick="closeInspector()" class="text-stone-400 hover:text-white p-1">
+                        <i class="fa-solid fa-xmark text-sm"></i>
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2">
+                    <button type="button" id="insp-action-btn" onclick="handleInspectorPrimary()" class="py-1.5 px-2.5 rounded-lg bg-amber-600 hover:bg-amber-500 disabled:opacity-40 text-stone-950 font-bold text-xs flex items-center justify-center gap-1 btn-press">
+                        <i class="fa-solid fa-wrench"></i>
+                        <span id="insp-action-label">강화 (60$)</span>
+                    </button>
+                    <button type="button" id="insp-withdraw-btn" onclick="withdrawSelectedUnit()" class="py-1.5 px-2.5 rounded-lg bg-[#232922] hover:bg-red-950 border border-[#475245] text-red-300 font-bold text-xs flex items-center justify-center gap-1 btn-press">
+                        <i class="fa-solid fa-right-from-bracket"></i>
+                        <span id="insp-withdraw-label">철수(회수) +45$</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 하단 덱 바 (1..4 타워 + 5 타이탄) -->
+        <footer class="tactical-card rounded-lg p-1.5 sm:px-3 shrink-0">
+            <div class="grid grid-cols-5 gap-1.5 max-w-4xl mx-auto">
+                <div id="battle-turret-bar" class="col-span-4 grid grid-cols-4 gap-1.5"></div>
+                <div id="battle-titan-bar" class="col-span-1"></div>
+            </div>
+        </footer>
+    </div>
+
+    <!-- =========================================================
+         3. 모달들 (닉네임 / 승리·패배 / 확인)
+    ========================================================= -->
+    <div id="nickname-modal" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+        <div class="tactical-card rounded-xl p-5 max-w-sm w-full border border-amber-500/60">
+            <h3 class="text-sm font-bold text-stone-100 mb-1">사령관 닉네임 설정</h3>
+            <p class="text-xs text-stone-400 mb-3">전우 검색 및 협동 방에 표시될 닉네임을 입력하세요.</p>
+            <input id="nickname-input" type="text" maxlength="12" placeholder="2~12자 닉네임" class="w-full bg-[#0e120e] border border-[#434f41] focus:border-amber-500 rounded-lg px-3 py-2 text-sm text-stone-100 outline-none mb-3">
+            <div class="grid grid-cols-2 gap-2">
+                <button type="button" onclick="closeNicknameModal()" class="py-2 rounded-lg bg-[#222821] hover:bg-[#2d352c] text-stone-300 font-bold text-xs btn-press">취소</button>
+                <button type="button" onclick="saveNicknameModal()" class="py-2 rounded-lg bg-amber-600 hover:bg-amber-500 text-stone-950 font-bold text-xs btn-press">저장</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="end-modal" class="hidden fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4">
+        <div id="end-card" class="tactical-card rounded-2xl p-6 max-w-md w-full text-center border-2 border-emerald-500">
+            <div id="end-icon-wrap" class="w-14 h-14 rounded-xl mx-auto mb-3 flex items-center justify-center text-2xl bg-emerald-950 text-emerald-400">
+                <i id="end-icon" class="fa-solid fa-trophy"></i>
+            </div>
+            <h2 id="end-title" class="text-2xl font-military text-emerald-400 mb-1">VICTORY</h2>
+            <p id="end-sub" class="text-xs text-stone-300 mb-4">방어선을 사수했습니다!</p>
+
+            <div class="bg-[#101410] rounded-xl p-3 border border-[#30392f] flex flex-col gap-1.5 mb-4 text-xs">
+                <div class="flex justify-between">
+                    <span class="text-stone-400">난이도</span>
+                    <span id="end-diff" class="font-bold text-stone-100">쉬움</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-stone-400">도달 웨이브</span>
+                    <span id="end-wave" class="font-tactical font-bold text-stone-100">10 / 10</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-stone-400">점수 / 격파</span>
+                    <span id="end-score-kills" class="font-tactical font-bold text-emerald-300">0 / 0</span>
+                </div>
+                <div class="pt-1.5 border-t border-[#262e25] flex justify-between items-center">
+                    <span class="font-bold text-stone-200">획득 보상</span>
+                    <span class="font-tactical font-bold text-sm">
+                        <span class="text-amber-300 mr-2"><i class="fa-solid fa-gem text-xs mr-0.5"></i>+<span id="end-gems">0</span></span>
+                        <span class="text-sky-300"><i class="fa-solid fa-ticket text-xs mr-0.5"></i>+<span id="end-tickets">0</span></span>
+                    </span>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5">
+                <button type="button" onclick="retryMission()" class="py-2.5 rounded-xl bg-[#242c23] hover:bg-[#303b2f] border border-[#4a5848] text-stone-100 font-bold text-xs btn-press">
+                    재도전
+                </button>
+                <button type="button" onclick="backToLobbyFromEnd()" class="py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-stone-950 font-bold text-xs btn-press">
+                    로비로
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="confirm-modal" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+        <div class="tactical-card rounded-xl p-5 max-w-sm w-full text-center border border-[#4a5748]">
+            <i class="fa-solid fa-triangle-exclamation text-amber-400 text-2xl mb-2"></i>
+            <h3 id="confirm-title" class="text-sm font-bold text-stone-100 mb-1">확인</h3>
+            <p id="confirm-text" class="text-xs text-stone-300 mb-4">진행하시겠습니까?</p>
+            <div class="grid grid-cols-2 gap-2">
+                <button type="button" onclick="closeConfirmModal()" class="py-2 rounded-lg bg-[#222821] hover:bg-[#2d352c] text-stone-300 font-bold text-xs btn-press">취소</button>
+                <button type="button" id="confirm-ok-btn" class="py-2 rounded-lg bg-red-700 hover:bg-red-600 text-white font-bold text-xs btn-press">확인</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* =========================================================
+           1. 상수 및 카탈로그 정의 (6종 타워 + 3종 타이탄 + 난이도)
+        ========================================================= */
+        const SAVE_KEY = 'aegis_defense_v3';
+        const LOGICAL_W = 1280;
+        const LOGICAL_H = 720;
+        const COLS = 16;
+        const ROWS = 9;
+        const TILE = 80;
+
+        const RARITY_STYLE = {
+            common: { label: '일반', badge: 'bg-stone-800 text-stone-300 border-stone-500' },
+            rare:   { label: '희귀', badge: 'bg-sky-950 text-sky-300 border-sky-500' },
+            legend: { label: '전설', badge: 'bg-amber-950 text-amber-300 border-amber-500' },
+            titan:  { label: '타이탄', badge: 'bg-red-950 text-red-400 border-red-500' }
+        };
+
+        const TOWER_DEFS = [
+            {
+                id: 'archer',
+                name: '발키리 기관포탑',
+                rarity: 'common',
+                role: '고속 단일 사격',
+                icon: 'fa-gun',
+                bg: 'bg-stone-700',
+                unlockCost: 0,
+                cost: 50,
+                dmg: 18,
+                range: 175,
+                rate: 0.42,
+                kind: 'single',
+                color: '#fde047',
+                speed: 780,
+                desc: '빠른 연사로 경장갑과 정찰 병력을 안정적으로 제압합니다.'
+            },
+            {
+                id: 'cannon',
+                name: '메테오 곡사포',
+                rarity: 'common',
+                role: '광역 폭발 포격',
+                icon: 'fa-burst',
+                bg: 'bg-orange-800',
+                unlockCost: 0,
+                cost: 85,
+                dmg: 38,
+                range: 165,
+                rate: 1.3,
+                kind: 'splash',
+                splash: 74,
+                color: '#fb923c',
+                speed: 500,
+                desc: '착탄 반경 내 적 부대에 고폭 광역 피해를 입힙니다.'
+            },
+            {
+                id: 'frost',
+                name: '프로스트 냉각탑',
+                rarity: 'rare',
+                role: '광역 감속 저지',
+                icon: 'fa-snowflake',
+                bg: 'bg-sky-800',
+                unlockCost: 140,
+                cost: 75,
+                dmg: 14,
+                range: 165,
+                rate: 0.9,
+                kind: 'frost',
+                slow: 0.45,
+                slowTime: 2.2,
+                color: '#7dd3fc',
+                speed: 540,
+                desc: '냉각탄으로 적의 이동 속도를 늦춰 아군 화력 집중 시간을 벌어요.'
+            },
+            {
+                id: 'tesla',
+                name: '테슬라 연쇄탑',
+                rarity: 'rare',
+                role: '연쇄 전기 방전',
+                icon: 'fa-bolt',
+                bg: 'bg-purple-800',
+                unlockCost: 220,
+                cost: 110,
+                dmg: 28,
+                range: 170,
+                rate: 0.92,
+                kind: 'chain',
+                chains: 3,
+                color: '#c084fc',
+                speed: 900,
+                desc: '고전압 번개가 주변 적 최대 3기에게 연쇄 피해를 줍니다.'
+            },
+            {
+                id: 'sniper',
+                name: '레일건 저격탑',
+                rarity: 'legend',
+                role: '초장거리 정밀 저격',
+                icon: 'fa-crosshairs',
+                bg: 'bg-red-800',
+                unlockCost: 360,
+                cost: 135,
+                dmg: 110,
+                range: 310,
+                rate: 1.9,
+                kind: 'sniper',
+                color: '#fca5a5',
+                speed: 1300,
+                desc: '초장거리에서 중전차와 보스에게 강력한 관통 피해를 줍니다.'
+            },
+            {
+                id: 'mine',
+                name: '퀀텀 자금 채굴기',
+                rarity: 'rare',
+                role: '전술 자금 생산',
+                icon: 'fa-coins',
+                bg: 'bg-emerald-800',
+                unlockCost: 180,
+                cost: 95,
+                dmg: 0,
+                range: 80,
+                rate: 4.5,
+                kind: 'mine',
+                income: 24,
+                color: '#34d399',
+                speed: 0,
+                desc: '일정 주기마다 전술 자금을 추가로 생산해 건설을 돕습니다.'
+            }
+        ];
+
+        const TITAN_DEFS = [
+            {
+                id: 'titan_juggernaut',
+                name: 'TITAN-01 저거너트',
+                icon: 'fa-robot',
+                color: '#ef4444',
+                bg: 'bg-red-800',
+                cost: 210,
+                duration: 28,
+                cooldown: 26,
+                dmg: 95,
+                range: 240,
+                rate: 0.55,
+                ultName: '전술 융단 폭격',
+                desc: '중장갑 강습 타이탄. 궁극기 발동 시 전장 적군에게 고폭 미사일을 일제 투하합니다.'
+            },
+            {
+                id: 'titan_archangel',
+                name: 'TITAN-02 아크엔젤',
+                icon: 'fa-satellite-dish',
+                color: '#38bdf8',
+                bg: 'bg-sky-800',
+                cost: 240,
+                duration: 26,
+                cooldown: 28,
+                dmg: 125,
+                range: 285,
+                rate: 0.75,
+                ultName: '궤도 이온 스트라이크',
+                desc: '고출력 궤도 링크 타이탄. 궁극기 발동 시 주요 적 부대에 초고열 빔을 타격합니다.'
+            },
+            {
+                id: 'titan_behemoth',
+                name: 'TITAN-03 베히모스',
+                icon: 'fa-shield-halved',
+                color: '#f59e0b',
+                bg: 'bg-amber-800',
+                cost: 225,
+                duration: 30,
+                cooldown: 26,
+                dmg: 105,
+                range: 225,
+                rate: 0.7,
+                ultName: 'EMP 동결 + 110$ 보급',
+                desc: '전술 방어 타이탄. 궁극기 발동 시 전장 적을 감속/피해 주고 즉시 자금을 보급합니다.'
+            }
+        ];
+
+        const DIFF_MAP = {
+            easy:   { key: 'easy',   label: '쉬움',   waves: 10, startGold: 280, startLives: 20, hpMult: 1.0,  spdMult: 1.0,  gems: 160, tickets: 1 },
+            normal: { key: 'normal', label: '보통',   waves: 15, startGold: 250, startLives: 20, hpMult: 1.4,  spdMult: 1.08, gems: 320, tickets: 2 },
+            hard:   { key: 'hard',   label: '어려움', waves: 20, startGold: 240, startLives: 18, hpMult: 1.95, spdMult: 1.15, gems: 600, tickets: 3 }
+        };
+
+        /* =========================================================
+           2. 저장 상태, 알림, 오디오, 멀티/친구 동기화
+        ========================================================= */
+        function createDefaultSave() {
+            const codeNum = Math.floor(1000 + Math.random() * 9000);
+            return {
+                nickname: `지휘관${codeNum}`,
+                friendCode: `#AG-${codeNum}`,
+                gems: 700,
+                supplyTickets: 5,
+                pity: 0,
+                shards: {},
+                unlockedTowers: ['archer', 'cannon', 'frost'],
+                towerLevels: { archer: 1, cannon: 1, frost: 1, tesla: 1, sniper: 1, mine: 1 },
+                equippedTowers: ['archer', 'cannon', 'frost'],
+                unlockedTitans: ['titan_juggernaut'],
+                titanLevels: { titan_juggernaut: 1, titan_archangel: 1, titan_behemoth: 1 },
+                equippedTitan: 'titan_juggernaut',
+                friends: [
+                    { id: 'f_iron', nickname: '철벽사령관', code: '#AG-2094', wave: 18 },
+                    { id: 'f_nova', nickname: '노바스트라이크', code: '#AG-5510', wave: 20 }
+                ],
+                coopFriendId: null,
+                roomCode: null,
+                stats: { kills: 0, wins: 0, bestWave: 0 }
+            };
+        }
+
+        let saveData = createDefaultSave();
+        let activeTab = 'armory';
+        let soundOn = true;
+        let audioReady = false;
+        let confirmAction = null;
+
+        // 브라우저 탭/윈도우 간 동기화 채널
+        const syncChannel = (typeof BroadcastChannel !== 'undefined') ? new BroadcastChannel('aegis_defense_v3_room') : null;
+        if (syncChannel) {
+            syncChannel.onmessage = (ev) => {
+                try {
+                    const msg = ev.data;
+                    if (!msg || !saveData.roomCode || msg.roomCode !== saveData.roomCode) return;
+                    if (msg.senderCode === saveData.friendCode) return;
+                    if (msg.type === 'join') {
+                        showToast(`[${msg.senderName}] 사령관이 작전 방에 참가했습니다!`, 'success');
+                        const el = document.getElementById('active-room-msg');
+                        if (el) el.textContent = `참가자: ${msg.senderName}`;
+                    } else if (msg.type === 'ping') {
+                        showToast(`[${msg.senderName}] 무전: ${msg.text}`, 'info');
+                    } else if (msg.type === 'leave') {
+                        showToast(`[${msg.senderName}] 사령관이 방을 나갔습니다.`, 'warn');
+                    }
+                } catch (_) {}
+            };
+        }
+
+        function loadSave() {
+            try {
+                const raw = localStorage.getItem(SAVE_KEY);
+                if (!raw) return;
+                const parsed = JSON.parse(raw);
+                const base = createDefaultSave();
+                saveData = {
+                    ...base,
+                    ...parsed,
+                    shards: { ...base.shards, ...(parsed.shards || {}) },
+                    towerLevels: { ...base.towerLevels, ...(parsed.towerLevels || {}) },
+                    titanLevels: { ...base.titanLevels, ...(parsed.titanLevels || {}) },
+                    stats: { ...base.stats, ...(parsed.stats || {}) },
+                    friends: Array.isArray(parsed.friends) && parsed.friends.length > 0 ? parsed.friends : base.friends,
+                    equippedTowers: Array.isArray(parsed.equippedTowers) ? parsed.equippedTowers.slice(0, 4) : base.equippedTowers
+                };
+                if (!saveData.unlockedTowers || saveData.unlockedTowers.length === 0) {
+                    saveData.unlockedTowers = ['archer'];
+                }
+                if (saveData.equippedTowers.length === 0) {
+                    saveData.equippedTowers = [saveData.unlockedTowers[0]];
+                }
+            } catch (_) {
+                saveData = createDefaultSave();
+            }
+        }
+
+        function persistSave() {
+            try {
+                localStorage.setItem(SAVE_KEY, JSON.stringify(saveData));
+            } catch (_) {}
+        }
+
+        function confirmResetSave() {
+            openConfirm('데이터 초기화', '모든 진행도, 보유 타워/타이탄, 재화가 초기화됩니다. 계속할까요?', () => {
+                saveData = createDefaultSave();
+                persistSave();
+                renderLobby();
+                showToast('저장 데이터가 초기화되었습니다.', 'info');
+            });
+        }
+
+        function showToast(msg, kind = 'info') {
+            const area = document.getElementById('toast-area');
+            if (!area) return;
+            const palette = {
+                info: 'bg-[#1c221b] border-stone-500 text-stone-100',
+                success: 'bg-[#152819] border-emerald-500 text-emerald-100',
+                warn: 'bg-[#2b2112] border-amber-500 text-amber-100',
+                error: 'bg-[#2c1515] border-red-500 text-red-100'
+            };
+            const div = document.createElement('div');
+            div.className = `px-3 py-1.5 rounded-lg border text-xs font-medium shadow-lg flex items-center gap-2 transition-opacity duration-200 ${palette[kind] || palette.info}`;
+            div.innerHTML = `<i class="fa-solid fa-radio text-amber-400 text-[11px]"></i><span>${msg}</span>`;
+            area.appendChild(div);
+            setTimeout(() => {
+                div.style.opacity = '0';
+                setTimeout(() => div.remove(), 220);
+            }, 2200);
+        }
+
+        function openConfirm(title, text, cb) {
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-text').textContent = text;
+            confirmAction = cb;
+            document.getElementById('confirm-modal').classList.remove('hidden');
+        }
+
+        function closeConfirmModal() {
+            document.getElementById('confirm-modal').classList.add('hidden');
+            confirmAction = null;
+        }
+
+        document.getElementById('confirm-ok-btn').addEventListener('click', () => {
+            const fn = confirmAction;
+            closeConfirmModal();
+            if (typeof fn === 'function') fn();
+        });
+
+        function ensureAudio() {
+            if (!audioReady && typeof Tone !== 'undefined') {
+                try {
+                    Tone.start();
+                    audioReady = true;
+                } catch (_) {}
+            }
+        }
+
+        function toggleSound() {
+            soundOn = !soundOn;
+            document.getElementById('sound-icon').className = soundOn
+                ? 'fa-solid fa-volume-high text-amber-400 text-xs'
+                : 'fa-solid fa-volume-xmark text-stone-500 text-xs';
+        }
+
+        function playSfx(type) {
+            if (!soundOn || typeof Tone === 'undefined') return;
+            try {
+                if (!audioReady) Tone.start();
+                if (type === 'shot') {
+                    const n = new Tone.NoiseSynth({ noise: { type: 'white' }, envelope: { attack: 0.002, decay: 0.03, sustain: 0 } }).toDestination();
+                    n.volume.value = -22;
+                    n.triggerAttackRelease('32n');
+                } else if (type === 'boom' || type === 'ult') {
+                    const m = new Tone.MembraneSynth({ pitchDecay: 0.08, octaves: 4, envelope: { attack: 0.004, decay: 0.22, sustain: 0 } }).toDestination();
+                    m.volume.value = type === 'ult' ? -10 : -15;
+                    m.triggerAttackRelease(type === 'ult' ? 'A0' : 'C1', '8n');
+                } else if (type === 'build' || type === 'coin') {
+                    const s = new Tone.Synth({ oscillator: { type: 'triangle' }, envelope: { attack: 0.003, decay: 0.06, sustain: 0 } }).toDestination();
+                    s.volume.value = -17;
+                    s.triggerAttackRelease(type === 'coin' ? 'G5' : 'C5', '32n');
+                } else if (type === 'gacha') {
+                    const p = new Tone.PolySynth(Tone.Synth).toDestination();
+                    p.volume.value = -15;
+                    p.triggerAttackRelease(['C4', 'E4', 'G4', 'C5'], '16n');
+                }
+            } catch (_) {}
+        }
+
+        /* =========================================================
+           3. 로비 UI 렌더링 & 닉네임 / 뽑기 / 친구·방 시스템
+        ========================================================= */
+        function openNicknameModal() {
+            document.getElementById('nickname-input').value = saveData.nickname;
+            document.getElementById('nickname-modal').classList.remove('hidden');
+        }
+
+        function closeNicknameModal() {
+            document.getElementById('nickname-modal').classList.add('hidden');
+        }
+
+        function saveNicknameModal() {
+            const val = (document.getElementById('nickname-input').value || '').trim();
+            if (val.length < 2 || val.length > 12) {
+                showToast('닉네임은 2~12자로 입력해주세요.', 'warn');
+                return;
+            }
+            saveData.nickname = val;
+            persistSave();
+            closeNicknameModal();
+            renderLobby();
+            showToast(`닉네임이 [${val}]로 저장되었습니다.`, 'success');
+        }
+
+        function copyFriendCode() {
+            try {
+                const ta = document.createElement('textarea');
+                ta.value = saveData.friendCode;
+                document.body.appendChild(ta);
+                ta.select();
+                document.execCommand('copy');
+                document.body.removeChild(ta);
+                showToast(`친구 코드 ${saveData.friendCode} 복사됨`, 'success');
+            } catch (_) {
+                showToast(`친구 코드: ${saveData.friendCode}`, 'info');
+            }
+        }
+
+        function switchTab(tab) {
+            activeTab = tab;
+            ['armory', 'titans', 'gacha', 'social'].forEach(t => {
+                const btn = document.getElementById(`tab-btn-${t}`);
+                const panel = document.getElementById(`panel-${t}`);
+                if (t === tab) {
+                    btn.className = 'py-1.5 px-2 rounded-md text-xs font-bold flex items-center justify-center gap-1.5 bg-amber-600 text-stone-950 btn-press';
+                    panel.classList.remove('hidden');
+                } else {
+                    btn.className = 'py-1.5 px-2 rounded-md text-xs font-bold flex items-center justify-center gap-1.5 text-stone-300 hover:bg-[#1b211a] btn-press';
+                    panel.classList.add('hidden');
+                }
+            });
+            renderActiveTab();
+        }
+
+        function renderLobby() {
+            document.getElementById('lobby-nickname').textContent = saveData.nickname;
+            document.getElementById('lobby-friendcode').textContent = saveData.friendCode;
+            document.getElementById('lobby-gems').textContent = saveData.gems.toLocaleString();
+            document.getElementById('lobby-tickets').textContent = saveData.supplyTickets.toLocaleString();
+            document.getElementById('deck-badge').textContent = `${saveData.equippedTowers.length}/4`;
+            document.getElementById('gacha-pity').textContent = `${saveData.pity} / 25`;
+            document.getElementById('stat-kills').textContent = saveData.stats.kills.toLocaleString();
+            document.getElementById('stat-wins').textContent = saveData.stats.wins.toLocaleString();
+            document.getElementById('stat-wave').textContent = saveData.stats.bestWave.toLocaleString();
+
+            // 4개 타워 슬롯
+            const turretSlots = document.getElementById('lobby-turret-slots');
+            turretSlots.innerHTML = '';
+            for (let i = 0; i < 4; i++) {
+                const tid = saveData.equippedTowers[i];
+                const slot = document.createElement('div');
+                if (tid) {
+                    const def = TOWER_DEFS.find(d => d.id === tid);
+                    const lv = saveData.towerLevels[tid] || 1;
+                    slot.className = 'rounded-lg p-1.5 bg-[#161c16] border border-amber-500/70 flex flex-col items-center justify-center text-center cursor-pointer hover:border-red-400 btn-press';
+                    slot.title = '클릭하여 장착 해제';
+                    slot.onclick = () => toggleEquipTower(tid);
+                    slot.innerHTML = `
+                        <span class="text-[9px] font-tactical font-bold text-amber-300">LV.${lv}</span>
+                        <div class="w-7 h-7 rounded ${def.bg} flex items-center justify-center text-white text-xs my-0.5">
+                            <i class="fa-solid ${def.icon}"></i>
+                        </div>
+                        <span class="text-[10px] font-bold text-stone-100 truncate w-full">${def.name.split(' ')[1] || def.name}</span>
+                        <span class="text-[9px] font-tactical text-amber-400">${def.cost}$</span>
+                    `;
+                } else {
+                    slot.className = 'rounded-lg p-1.5 bg-[#111511] border border-dashed border-[#384237] flex flex-col items-center justify-center min-h-[76px] text-stone-600';
+                    slot.innerHTML = `<i class="fa-solid fa-plus text-xs mb-0.5"></i><span class="text-[9px] font-tactical">EMPTY</span>`;
+                }
+                turretSlots.appendChild(slot);
+            }
+
+            // 1개 타이탄 슬롯
+            const titanSlot = document.getElementById('lobby-titan-slot');
+            const tDef = TITAN_DEFS.find(d => d.id === saveData.equippedTitan) || TITAN_DEFS[0];
+            const tLv = saveData.titanLevels[tDef.id] || 1;
+            titanSlot.innerHTML = `
+                <div onclick="switchTab('titans')" class="h-full rounded-lg p-1.5 bg-[#241515] border border-red-500/80 flex flex-col items-center justify-center text-center cursor-pointer btn-press">
+                    <span class="text-[9px] font-tactical font-bold text-red-300">LV.${tLv}</span>
+                    <div class="w-7 h-7 rounded ${tDef.bg} flex items-center justify-center text-white text-xs my-0.5">
+                        <i class="fa-solid ${tDef.icon}"></i>
+                    </div>
+                    <span class="text-[10px] font-bold text-red-200 truncate w-full">${tDef.name.split(' ')[1] || tDef.name}</span>
+                    <span class="text-[9px] font-tactical text-amber-300">${tDef.cost}$</span>
+                </div>
+            `;
+
+            // 합동 지원 및 방 태그
+            const banner = document.getElementById('coop-active-banner');
+            const modeTag = document.getElementById('mode-tag');
+            const coopFriend = saveData.friends.find(f => f.id === saveData.coopFriendId);
+            if (coopFriend || saveData.roomCode) {
+                banner.classList.remove('hidden');
+                const parts = [];
+                if (coopFriend) parts.push(`전우 [${coopFriend.nickname}] 지원`);
+                if (saveData.roomCode) parts.push(`방 [${saveData.roomCode}] 연결`);
+                document.getElementById('coop-banner-text').textContent = parts.join(' • ');
+                modeTag.textContent = 'CO-OP';
+                modeTag.className = 'text-[10px] font-tactical font-bold px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-600';
+            } else {
+                banner.classList.add('hidden');
+                modeTag.textContent = 'SOLO';
+                modeTag.className = 'text-[10px] font-tactical font-bold px-2 py-0.5 rounded bg-stone-800 text-stone-300 border border-stone-600';
+            }
+
+            renderActiveTab();
+        }
+
+        function renderActiveTab() {
+            if (activeTab === 'armory') renderArmory();
+            else if (activeTab === 'titans') renderTitans();
+            else if (activeTab === 'social') renderSocial();
+        }
+
+        function renderArmory() {
+            const list = document.getElementById('armory-list');
+            list.innerHTML = '';
+            TOWER_DEFS.forEach(def => {
+                const unlocked = saveData.unlockedTowers.includes(def.id);
+                const equipped = saveData.equippedTowers.includes(def.id);
+                const lv = saveData.towerLevels[def.id] || 1;
+                const shards = saveData.shards[def.id] || 0;
+                const upgGem = lv * 100;
+                const rStyle = RARITY_STYLE[def.rarity];
+
+                const card = document.createElement('div');
+                card.className = `rounded-xl p-2.5 border flex flex-col justify-between gap-2 ${
+                    unlocked ? (equipped ? 'bg-[#1b221a] border-amber-500/70' : 'bg-[#151a15] border-[#323b31]') : 'bg-[#101310] border-[#252c24] opacity-90'
+                }`;
+
+                const statLine = def.kind === 'mine'
+                    ? `생산 +${Math.round(def.income * (1 + (lv - 1) * 0.25))}$ / ${def.rate}s`
+                    : `공격 ${Math.round(def.dmg * (1 + (lv - 1) * 0.22))} • 사거리 ${def.range + (lv - 1) * 8}`;
+
+                card.innerHTML = `
+                    <div>
+                        <div class="flex items-start justify-between gap-2 mb-1">
+                            <div class="flex items-center gap-2">
+                                <div class="w-8 h-8 rounded-lg ${def.bg} flex items-center justify-center text-white text-sm shrink-0">
+                                    <i class="fa-solid ${def.icon}"></i>
+                                </div>
+                                <div>
+                                    <div class="flex items-center gap-1.5">
+                                        <span class="text-[9px] font-bold px-1.5 py-0.2 rounded border ${rStyle.badge}">${rStyle.label}</span>
+                                        <span class="font-bold text-stone-100 text-xs">${def.name}</span>
+                                    </div>
+                                    <span class="text-[10px] text-amber-400">${def.role} ${unlocked ? `• LV.${lv}` : ''}</span>
+                                </div>
+                            </div>
+                            <span class="font-tactical font-bold text-amber-300 text-xs">${def.cost}$</span>
+                        </div>
+                        <p class="text-[10px] text-stone-400 leading-snug mb-1.5">${def.desc}</p>
+                        <div class="bg-[#0e120e] rounded px-2 py-1 text-[10px] font-tactical text-stone-300 flex justify-between">
+                            <span>${statLine}</span>
+                            ${shards > 0 ? `<span class="text-sky-400">샤드 ${shards}</span>` : ''}
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-1.5">
+                        ${unlocked ? `
+                            <button type="button" onclick="upgradeLobbyTower('${def.id}')" class="py-1.5 px-2 rounded-lg bg-[#222921] hover:bg-[#2d362c] border border-[#455143] text-stone-200 font-bold text-[11px] btn-press">
+                                강화 (${upgGem}젬)
+                            </button>
+                            <button type="button" onclick="toggleEquipTower('${def.id}')" class="py-1.5 px-2 rounded-lg font-bold text-[11px] btn-press ${
+                                equipped ? 'bg-amber-500/20 border border-amber-500 text-amber-300' : 'bg-amber-600 hover:bg-amber-500 text-stone-950'
+                            }">
+                                ${equipped ? '장착 중' : '덱 장착'}
+                            </button>
+                        ` : `
+                            <button type="button" onclick="unlockTower('${def.id}')" class="col-span-2 py-1.5 px-2 rounded-lg bg-emerald-800 hover:bg-emerald-700 text-white font-bold text-[11px] btn-press">
+                                해금 (${def.unlockCost} 젬)
+                            </button>
+                        `}
+                    </div>
+                `;
+                list.appendChild(card);
+            });
+        }
+
+        function unlockTower(id) {
+            ensureAudio();
+            const def = TOWER_DEFS.find(d => d.id === id);
+            if (!def || saveData.unlockedTowers.includes(id)) return;
+            if (saveData.gems < def.unlockCost) {
+                showToast(`작전 젬이 부족합니다! (${def.unlockCost} 필요)`, 'error');
+                return;
+            }
+            saveData.gems -= def.unlockCost;
+            saveData.unlockedTowers.push(id);
+            if (saveData.equippedTowers.length < 4) saveData.equippedTowers.push(id);
+            persistSave();
+            playSfx('build');
+            renderLobby();
+            showToast(`${def.name} 해금 완료!`, 'success');
+        }
+
+        function upgradeLobbyTower(id) {
+            ensureAudio();
+            const lv = saveData.towerLevels[id] || 1;
+            const cost = lv * 100;
+            if (saveData.gems < cost) {
+                showToast(`작전 젬이 부족합니다! (${cost} 필요)`, 'error');
+                return;
+            }
+            saveData.gems -= cost;
+            saveData.towerLevels[id] = lv + 1;
+            persistSave();
+            playSfx('build');
+            renderLobby();
+            showToast(`LV.${lv + 1} 강화 완료!`, 'success');
+        }
+
+        function toggleEquipTower(id) {
+            ensureAudio();
+            const idx = saveData.equippedTowers.indexOf(id);
+            if (idx > -1) {
+                if (saveData.equippedTowers.length <= 1) {
+                    showToast('최소 1개 이상의 타워가 덱에 있어야 합니다.', 'warn');
+                    return;
+                }
+                saveData.equippedTowers.splice(idx, 1);
+            } else {
+                if (saveData.equippedTowers.length >= 4) {
+                    showToast('덱 슬롯은 최대 4칸입니다.', 'warn');
+                    return;
+                }
+                saveData.equippedTowers.push(id);
+            }
+            persistSave();
+            playSfx('coin');
+            renderLobby();
+        }
+
+        function renderTitans() {
+            const list = document.getElementById('titans-list');
+            list.innerHTML = '';
+            TITAN_DEFS.forEach(def => {
+                const unlocked = saveData.unlockedTitans.includes(def.id);
+                const equipped = saveData.equippedTitan === def.id;
+                const lv = saveData.titanLevels[def.id] || 1;
+                const upgCost = lv * 180;
+
+                const card = document.createElement('div');
+                card.className = `rounded-xl p-3 border flex flex-col gap-2 ${
+                    unlocked ? (equipped ? 'bg-[#261616] border-red-500' : 'bg-[#181414] border-[#3b3030]') : 'bg-[#110f0f] border-[#262020] opacity-85'
+                }`;
+                card.innerHTML = `
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="flex items-center gap-2.5">
+                            <div class="w-10 h-10 rounded-lg ${def.bg} flex items-center justify-center text-white text-lg shrink-0">
+                                <i class="fa-solid ${def.icon}"></i>
+                            </div>
+                            <div>
+                                <div class="flex items-center gap-1.5">
+                                    <span class="font-bold text-stone-100 text-xs sm:text-sm">${def.name}</span>
+                                    ${unlocked ? `<span class="text-[10px] font-tactical font-bold text-amber-300">LV.${lv}</span>` : ''}
+                                </div>
+                                <p class="text-[10px] text-stone-400">${def.desc}</p>
+                                <p class="text-[10px] text-amber-300 font-bold mt-0.5">궁극기: ${def.ultName}</p>
+                            </div>
+                        </div>
+                        <span class="font-tactical font-bold text-amber-300 text-xs shrink-0">${def.cost}$</span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        ${unlocked ? `
+                            <button type="button" onclick="upgradeTitan('${def.id}')" class="py-1.5 px-2 rounded-lg bg-[#281e1e] hover:bg-[#352727] border border-red-800/60 text-stone-100 font-bold text-xs btn-press">
+                                코어 강화 (${upgCost}젬)
+                            </button>
+                            <button type="button" onclick="equipTitan('${def.id}')" class="py-1.5 px-2 rounded-lg font-bold text-xs btn-press ${
+                                equipped ? 'bg-red-600/30 border border-red-400 text-red-200' : 'bg-red-600 hover:bg-red-500 text-white'
+                            }">
+                                ${equipped ? '출전 장착됨' : '타이탄 장착'}
+                            </button>
+                        ` : `
+                            <div class="col-span-2 py-1.5 px-2 rounded-lg bg-[#1b1414] border border-dashed border-red-800/60 text-center text-[11px] text-red-300">
+                                보급소 뽑기에서 타이탄 코어를 획득하면 해금됩니다.
+                            </div>
+                        `}
+                    </div>
+                `;
+                list.appendChild(card);
+            });
+        }
+
+        function equipTitan(id) {
+            ensureAudio();
+            if (!saveData.unlockedTitans.includes(id)) return;
+            saveData.equippedTitan = id;
+            persistSave();
+            playSfx('build');
+            renderLobby();
+            showToast('출전 타이탄이 변경되었습니다.', 'success');
+        }
+
+        function upgradeTitan(id) {
+            ensureAudio();
+            const lv = saveData.titanLevels[id] || 1;
+            const cost = lv * 180;
+            if (saveData.gems < cost) {
+                showToast(`작전 젬이 부족합니다! (${cost} 필요)`, 'error');
+                return;
+            }
+            saveData.gems -= cost;
+            saveData.titanLevels[id] = lv + 1;
+            persistSave();
+            playSfx('build');
+            renderLobby();
+            showToast(`타이탄 LV.${lv + 1} 강화 완료!`, 'success');
+        }
+
+        function pullGacha(count) {
+            ensureAudio();
+            const needTickets = count;
+            const needGems = count === 10 ? 900 : 100;
+
+            if (saveData.supplyTickets >= needTickets) {
+                saveData.supplyTickets -= needTickets;
+            } else if (saveData.gems >= needGems) {
+                saveData.gems -= needGems;
+            } else {
+                showToast(`보급권(${needTickets}장) 또는 젬(${needGems}개)이 부족합니다.`, 'error');
+                return;
+            }
+
+            const box = document.getElementById('gacha-box');
+            box.classList.remove('crate-anim');
+            void box.offsetWidth;
+            box.classList.add('crate-anim');
+            playSfx('gacha');
+
+            const results = [];
+            for (let i = 0; i < count; i++) {
+                saveData.pity += 1;
+                let r = Math.random() * 100;
+                if (saveData.pity >= 25) {
+                    r = 1; // 25회 천장 타이탄
+                } else if (count === 10 && i === 9 && r > 50) {
+                    r = 25; // 10연차 마지막 칸 희귀 이상
+                }
+
+                if (r < 6) {
+                    saveData.pity = 0;
+                    const t = TITAN_DEFS[Math.floor(Math.random() * TITAN_DEFS.length)];
+                    const isNew = !saveData.unlockedTitans.includes(t.id);
+                    if (isNew) {
+                        saveData.unlockedTitans.push(t.id);
+                        saveData.equippedTitan = t.id;
+                    } else {
+                        saveData.titanLevels[t.id] = (saveData.titanLevels[t.id] || 1) + 1;
+                    }
+                    results.push({ name: t.name, rarity: 'titan', icon: t.icon, note: isNew ? '신규 획득!' : '레벨 +1' });
+                } else {
+                    let pool = TOWER_DEFS.filter(d => d.rarity === 'common');
+                    if (r < 22) pool = TOWER_DEFS.filter(d => d.rarity === 'legend');
+                    else if (r < 52) pool = TOWER_DEFS.filter(d => d.rarity === 'rare');
+                    if (pool.length === 0) pool = TOWER_DEFS;
+
+                    const picked = pool[Math.floor(Math.random() * pool.length)];
+                    const isNew = !saveData.unlockedTowers.includes(picked.id);
+                    if (isNew) {
+                        saveData.unlockedTowers.push(picked.id);
+                        if (saveData.equippedTowers.length < 4) saveData.equippedTowers.push(picked.id);
+                        results.push({ name: picked.name, rarity: picked.rarity, icon: picked.icon, note: '신규 획득!' });
+                    } else {
+                        saveData.shards[picked.id] = (saveData.shards[picked.id] || 0) + 1;
+                        let note = `샤드 +1 (${saveData.shards[picked.id]}/3)`;
+                        if (saveData.shards[picked.id] >= 3) {
+                            saveData.shards[picked.id] -= 3;
+                            saveData.towerLevels[picked.id] = (saveData.towerLevels[picked.id] || 1) + 1;
+                            note = `자동 LV.${saveData.towerLevels[picked.id]}!`;
+                        }
+                        results.push({ name: picked.name, rarity: picked.rarity, icon: picked.icon, note });
+                    }
+                }
+            }
+
+            persistSave();
+            renderLobby();
+
+            const grid = document.getElementById('gacha-results');
+            grid.innerHTML = '';
+            results.forEach(item => {
+                const st = RARITY_STYLE[item.rarity];
+                const el = document.createElement('div');
+                el.className = `rounded-lg p-2 border ${st.badge} flex flex-col items-center justify-center text-center`;
+                el.innerHTML = `
+                    <span class="text-[9px] font-bold">${st.label}</span>
+                    <i class="fa-solid ${item.icon} text-base my-1"></i>
+                    <span class="text-[10px] font-bold text-stone-100 truncate w-full">${item.name.split(' ')[1] || item.name}</span>
+                    <span class="text-[9px] text-amber-300">${item.note}</span>
+                `;
+                grid.appendChild(el);
+            });
+        }
+
+        function addFriendEntry() {
+            const input = document.getElementById('friend-input');
+            const raw = (input.value || '').trim();
+            if (!raw) {
+                showToast('친구 코드 또는 닉네임을 입력하세요.', 'warn');
+                return;
+            }
+            const codeMatch = raw.match(/#AG-\d{4}/i);
+            const code = codeMatch ? codeMatch[0].toUpperCase() : `#AG-${Math.floor(1000 + Math.random() * 9000)}`;
+            const nickname = raw.replace(/#AG-\d{4}/ig, '').trim() || `전우_${code.slice(-4)}`;
+
+            if (code === saveData.friendCode) {
+                showToast('본인 코드는 추가할 수 없습니다.', 'warn');
+                return;
+            }
+            if (saveData.friends.some(f => f.code === code || f.nickname === nickname)) {
+                showToast('이미 등록된 전우입니다.', 'info');
+                return;
+            }
+
+            saveData.friends.unshift({
+                id: `f_${Date.now()}`,
+                nickname,
+                code,
+                wave: 12
+            });
+            input.value = '';
+            persistSave();
+            renderSocial();
+            showToast(`전우 [${nickname}] 추가 완료!`, 'success');
+        }
+
+        function toggleCoopFriend(friendId) {
+            if (saveData.coopFriendId === friendId) {
+                saveData.coopFriendId = null;
+                showToast('전우 합동 지원을 해제했습니다.', 'info');
+            } else {
+                saveData.coopFriendId = friendId;
+                const f = saveData.friends.find(x => x.id === friendId);
+                showToast(`[${f ? f.nickname : '전우'}] 합동 지원이 활성화되었습니다!`, 'success');
+            }
+            persistSave();
+            renderLobby();
+        }
+
+        function clearCoopSupport() {
+            saveData.coopFriendId = null;
+            saveData.roomCode = null;
+            persistSave();
+            renderLobby();
+        }
+
+        function createRoom() {
+            const code = Math.random().toString(36).substring(2, 6).toUpperCase();
+            saveData.roomCode = code;
+            persistSave();
+            if (syncChannel) {
+                syncChannel.postMessage({ type: 'join', roomCode: code, senderCode: saveData.friendCode, senderName: saveData.nickname });
+            }
+            renderLobby();
+            showToast(`협동 방 [${code}] 생성 완료!`, 'success');
+        }
+
+        function joinRoomByCode() {
+            const input = document.getElementById('room-code-input');
+            const code = (input.value || '').trim().toUpperCase();
+            if (code.length < 4) {
+                showToast('4자리 이상 방 코드를 입력하세요.', 'warn');
+                return;
+            }
+            saveData.roomCode = code;
+            persistSave();
+            if (syncChannel) {
+                syncChannel.postMessage({ type: 'join', roomCode: code, senderCode: saveData.friendCode, senderName: saveData.nickname });
+            }
+            renderLobby();
+            showToast(`방 [${code}]에 참가했습니다!`, 'success');
+        }
+
+        function leaveRoom() {
+            const code = saveData.roomCode;
+            if (syncChannel && code) {
+                syncChannel.postMessage({ type: 'leave', roomCode: code, senderCode: saveData.friendCode, senderName: saveData.nickname });
+            }
+            saveData.roomCode = null;
+            persistSave();
+            renderLobby();
+            showToast('협동 방에서 나왔습니다.', 'info');
+        }
+
+        function sendRoomPing(text) {
+            if (!saveData.roomCode || !syncChannel) {
+                showToast(`무전 발신: ${text}`, 'info');
+                return;
+            }
+            syncChannel.postMessage({
+                type: 'ping',
+                roomCode: saveData.roomCode,
+                senderCode: saveData.friendCode,
+                senderName: saveData.nickname,
+                text
+            });
+            showToast(`무전 전송: ${text}`, 'success');
+        }
+
+        function renderSocial() {
+            const createRow = document.getElementById('room-create-row');
+            const activeRow = document.getElementById('room-active-row');
+            const statusEl = document.getElementById('room-status');
+
+            if (saveData.roomCode) {
+                createRow.classList.add('hidden');
+                activeRow.classList.remove('hidden');
+                document.getElementById('active-room-code').textContent = saveData.roomCode;
+                statusEl.textContent = 'CONNECTED';
+                statusEl.className = 'text-[10px] font-tactical font-bold text-emerald-400';
+            } else {
+                createRow.classList.remove('hidden');
+                activeRow.classList.add('hidden');
+                statusEl.textContent = 'OFFLINE';
+                statusEl.className = 'text-[10px] font-tactical text-stone-400';
+            }
+
+            const list = document.getElementById('friends-list');
+            document.getElementById('friends-count').textContent = saveData.friends.length;
+            list.innerHTML = '';
+
+            saveData.friends.forEach(f => {
+                const active = saveData.coopFriendId === f.id;
+                const row = document.createElement('div');
+                row.className = `rounded-lg p-2 border flex items-center justify-between gap-2 ${
+                    active ? 'bg-emerald-950/50 border-emerald-500' : 'bg-[#141914] border-[#2e372d]'
+                }`;
+                row.innerHTML = `
+                    <div class="truncate">
+                        <span class="font-bold text-stone-100 text-xs">${f.nickname}</span>
+                        <span class="text-[10px] font-tactical text-stone-400 ml-1">${f.code}</span>
+                        <span class="text-[10px] text-stone-400 block">최고 ${f.wave || 10} 웨이브 • 지원 포격 가능</span>
+                    </div>
+                    <button type="button" onclick="toggleCoopFriend('${f.id}')" class="px-2.5 py-1 rounded text-[11px] font-bold shrink-0 btn-press ${
+                        active ? 'bg-emerald-600 text-white' : 'bg-[#222a21] hover:bg-emerald-800 text-emerald-300 border border-emerald-700/60'
+                    }">
+                        ${active ? '지원 중' : '합동 지원'}
+                    </button>
+                `;
+                list.appendChild(row);
+            });
+        }
+
+        /* =========================================================
+           4. 전장 배경 (오프스크린 캔버스) & 화면 맞춤 스케일링
+        ========================================================= */
+        const WAYPOINTS_GRID = [
+            [0, 1], [4, 1], [4, 6], [1, 6], [1, 8],
+            [8, 8], [8, 2], [12, 2], [12, 7], [15, 7]
+        ];
+
+        const pathSet = new Set();
+        const pathPoints = [];
+
+        function buildPathData() {
+            pathSet.clear();
+            for (let i = 0; i < WAYPOINTS_GRID.length - 1; i++) {
+                const [c1, r1] = WAYPOINTS_GRID[i];
+                const [c2, r2] = WAYPOINTS_GRID[i + 1];
+                const dc = Math.sign(c2 - c1);
+                const dr = Math.sign(r2 - r1);
+                let c = c1, r = r1;
+                pathSet.add(`${c},${r}`);
+                while (c !== c2 || r !== r2) {
+                    c += dc;
+                    r += dr;
+                    pathSet.add(`${c},${r}`);
+                }
+            }
+            pathPoints.length = 0;
+            WAYPOINTS_GRID.forEach(([c, r]) => {
+                pathPoints.push({ x: c * TILE + TILE / 2, y: r * TILE + TILE / 2 });
+            });
+        }
+        buildPathData();
+
+        const bgOffscreen = document.createElement('canvas');
+        bgOffscreen.width = LOGICAL_W;
+        bgOffscreen.height = LOGICAL_H;
+        const bgCtx = bgOffscreen.getContext('2d');
+        let bgReady = false;
+
+        function pseudoRand(seed) {
+            let s = seed % 2147483647;
+            if (s <= 0) s += 2147483646;
+            return () => {
+                s = (s * 16807) % 2147483647;
+                return (s - 1) / 2147483646;
+            };
+        }
+
+        function renderBattlefieldTerrain() {
+            const rand = pseudoRand(12162026);
+            bgCtx.clearRect(0, 0, LOGICAL_W, LOGICAL_H);
+
+            // 1. 올리브/흙 전장 지면
+            const ground = bgCtx.createLinearGradient(0, 0, LOGICAL_W, LOGICAL_H);
+            ground.addColorStop(0, '#292c22');
+            ground.addColorStop(0.5, '#22251d');
+            ground.addColorStop(1, '#1b1e17');
+            bgCtx.fillStyle = ground;
+            bgCtx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+
+            // 지형 패치
+            for (let i = 0; i < 120; i++) {
+                bgCtx.beginPath();
+                bgCtx.arc(rand() * LOGICAL_W, rand() * LOGICAL_H, 20 + rand() * 75, 0, Math.PI * 2);
+                bgCtx.fillStyle = i % 2 === 0 ? 'rgba(58, 66, 44, 0.2)' : 'rgba(24, 21, 16, 0.25)';
+                bgCtx.fill();
+            }
+
+            // 자갈/토양 입자
+            for (let i = 0; i < 3500; i++) {
+                bgCtx.fillStyle = rand() > 0.5 ? 'rgba(14, 15, 12, 0.35)' : 'rgba(115, 108, 90, 0.2)';
+                bgCtx.fillRect(rand() * LOGICAL_W, rand() * LOGICAL_H, 1.5, 1.5);
+            }
+
+            // 참호 (Trenches)
+            bgCtx.save();
+            bgCtx.fillStyle = '#141611';
+            bgCtx.strokeStyle = '#3c382c';
+            bgCtx.lineWidth = 2;
+            [[540, 80, 120, 16], [940, 460, 130, 16], [200, 320, 16, 110]].forEach(([tx, ty, tw, th]) => {
+                bgCtx.beginPath();
+                bgCtx.roundRect(tx, ty, tw, th, 4);
+                bgCtx.fill();
+                bgCtx.stroke();
+            });
+            bgCtx.restore();
+
+            // 크레이터 (Craters)
+            [[180, 260, 30], [560, 380, 36], [860, 120, 28], [1120, 420, 34]].forEach(([cx, cy, cr]) => {
+                const rad = bgCtx.createRadialGradient(cx, cy, cr * 0.2, cx, cy, cr * 1.4);
+                rad.addColorStop(0, 'rgba(10, 10, 8, 0.85)');
+                rad.addColorStop(0.65, 'rgba(22, 20, 16, 0.45)');
+                rad.addColorStop(1, 'rgba(22, 20, 16, 0)');
+                bgCtx.fillStyle = rad;
+                bgCtx.beginPath();
+                bgCtx.arc(cx, cy, cr * 1.4, 0, Math.PI * 2);
+                bgCtx.fill();
+            });
+
+            // 이동 경로 및 궤도 자국
+            bgCtx.save();
+            bgCtx.lineCap = 'round';
+            bgCtx.lineJoin = 'round';
+            bgCtx.beginPath();
+            bgCtx.moveTo(pathPoints[0].x - 40, pathPoints[0].y);
+            pathPoints.forEach(p => bgCtx.lineTo(p.x, p.y));
+            bgCtx.lineTo(pathPoints[pathPoints.length - 1].x + 40, pathPoints[pathPoints.length - 1].y);
+
+            bgCtx.strokeStyle = '#383226';
+            bgCtx.lineWidth = 64;
+            bgCtx.stroke();
+            bgCtx.strokeStyle = '#4e4636';
+            bgCtx.lineWidth = 50;
+            bgCtx.stroke();
+
+            bgCtx.strokeStyle = 'rgba(24, 20, 15, 0.45)';
+            bgCtx.lineWidth = 3;
+            bgCtx.setLineDash([6, 4]);
+            [-11, 11].forEach(off => {
+                bgCtx.beginPath();
+                bgCtx.moveTo(pathPoints[0].x - 40, pathPoints[0].y + off);
+                pathPoints.forEach(p => bgCtx.lineTo(p.x + off * 0.4, p.y + off));
+                bgCtx.lineTo(pathPoints[pathPoints.length - 1].x + 40, pathPoints[pathPoints.length - 1].y + off);
+                bgCtx.stroke();
+            });
+            bgCtx.setLineDash([]);
+            bgCtx.restore();
+
+            // 콘크리트 터렛 패드
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    if (pathSet.has(`${c},${r}`)) continue;
+                    const x = c * TILE + 8;
+                    const y = r * TILE + 8;
+                    const s = TILE - 16;
+                    bgCtx.fillStyle = 'rgba(46, 52, 45, 0.55)';
+                    bgCtx.fillRect(x, y, s, s);
+                    bgCtx.strokeStyle = 'rgba(92, 102, 88, 0.45)';
+                    bgCtx.lineWidth = 1.5;
+                    bgCtx.strokeRect(x, y, s, s);
+                }
+            }
+
+            // 모래주머니 & 철조망 포인트
+            [[340, 156], [340, 444], [680, 596], [1000, 236]].forEach(([sx, sy]) => {
+                for (let b = -15; b <= 15; b += 10) {
+                    bgCtx.fillStyle = '#7c6a4d';
+                    bgCtx.strokeStyle = '#382e1f';
+                    bgCtx.lineWidth = 1;
+                    bgCtx.beginPath();
+                    bgCtx.roundRect(sx + b - 4, sy - 3, 9, 6, 2);
+                    bgCtx.fill();
+                    bgCtx.stroke();
+                }
+            });
+
+            // 진입 / 기지 표식
+            const startP = pathPoints[0];
+            const endP = pathPoints[pathPoints.length - 1];
+            bgCtx.fillStyle = '#ef4444';
+            bgCtx.font = 'bold 12px "Rajdhani", sans-serif';
+            bgCtx.textAlign = 'center';
+            bgCtx.fillText('ENEMY IN', startP.x + 12, startP.y - 34);
+
+            bgCtx.fillStyle = '#34d399';
+            bgCtx.fillText('AEGIS BASE', endP.x - 16, endP.y - 34);
+
+            bgReady = true;
+        }
+
+        const canvas = document.getElementById('battle-canvas');
+        const ctx = canvas.getContext('2d');
+        const canvasHost = document.getElementById('canvas-host');
+
+        function fitCanvasNow() {
+            try {
+                if (!bgReady) renderBattlefieldTerrain();
+                const hostRect = canvasHost.getBoundingClientRect();
+                const availW = Math.max(240, hostRect.width - 8);
+                const availH = Math.max(180, hostRect.height - 8);
+                const scale = Math.min(availW / LOGICAL_W, availH / LOGICAL_H);
+                const cssW = Math.max(160, Math.floor(LOGICAL_W * scale));
+                const cssH = Math.max(100, Math.floor(LOGICAL_H * scale));
+                const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+                canvas.style.width = `${cssW}px`;
+                canvas.style.height = `${cssH}px`;
+                canvas.width = Math.round(cssW * dpr);
+                canvas.height = Math.round(cssH * dpr);
+
+                ctx.setTransform(canvas.width / LOGICAL_W, 0, 0, canvas.height / LOGICAL_H, 0, 0);
+                if (battle && battle.active) {
+                    drawBattle();
+                }
+            } catch (_) {}
+        }
+
+        if (typeof ResizeObserver !== 'undefined') {
+            const ro = new ResizeObserver(() => {
+                if (battle && battle.active) {
+                    requestAnimationFrame(() => fitCanvasNow());
+                }
+            });
+            ro.observe(canvasHost);
+        }
+
+        window.addEventListener('resize', () => {
+            if (battle && battle.active) {
+                requestAnimationFrame(() => fitCanvasNow());
+            }
+        });
+
+        function toLogicalCoords(clientX, clientY) {
+            const rect = canvas.getBoundingClientRect();
+            if (!rect.width || !rect.height) return { x: 0, y: 0 };
+            return {
+                x: ((clientX - rect.left) / rect.width) * LOGICAL_W,
+                y: ((clientY - rect.top) / rect.height) * LOGICAL_H
+            };
+        }
+
+        /* =========================================================
+           5. 전투 엔진 (웨이브, 타워 설치/강화/철수, 타이탄, 적, 투사체)
+        ========================================================= */
+        let battle = null;
+        let rafId = null;
+        let lastTs = 0;
+
+        function startMission(diffKey) {
+            try {
+                ensureAudio();
+                const diff = DIFF_MAP[diffKey] || DIFF_MAP.easy;
+                renderBattlefieldTerrain();
+
+                const firstDeckId = saveData.equippedTowers[0] || 'archer';
+                const hasCoopFriend = Boolean(saveData.friends.find(f => f.id === saveData.coopFriendId));
+                const bonusGold = hasCoopFriend ? 80 : 0;
+
+                battle = {
+                    active: true,
+                    paused: false,
+                    speed: 1,
+                    diff,
+                    gold: diff.startGold + bonusGold,
+                    lives: diff.startLives,
+                    score: 0,
+                    kills: 0,
+                    wave: 0,
+                    totalWaves: diff.waves,
+                    waveRunning: false,
+                    waveWait: 1.5,
+                    spawnQueue: [],
+                    spawnTimer: 0.4,
+                    selectedDeckId: firstDeckId,
+                    placingTitan: false,
+                    inspectedTower: null,
+                    inspectedTitan: false,
+                    hoverCell: null,
+                    towers: [],
+                    enemies: [],
+                    projectiles: [],
+                    particles: [],
+                    beams: [],
+                    texts: [],
+                    titan: null,
+                    titanCooldown: 0,
+                    titanUltCooldown: 0,
+                    coopSupportTimer: hasCoopFriend ? 12 : 0,
+                    hasCoopFriend
+                };
+
+                // 합동 지원 시 우측 전방 지원 타워 1기 배치
+                if (hasCoopFriend) {
+                    battle.towers.push({
+                        id: 'cannon',
+                        col: 10,
+                        row: 4,
+                        x: 10 * TILE + TILE / 2,
+                        y: 4 * TILE + TILE / 2,
+                        level: 2,
+                        invested: 0,
+                        cd: 0,
+                        angle: Math.PI,
+                        recoil: 0,
+                        flash: 0,
+                        ally: true
+                    });
+                }
+
+                document.getElementById('lobby-screen').classList.add('hidden');
+                document.getElementById('end-modal').classList.add('hidden');
+                document.getElementById('pause-box').classList.add('hidden');
+                document.getElementById('inspector-box').classList.add('hidden');
+                document.getElementById('game-screen').classList.remove('hidden');
+
+                document.getElementById('btn-speed').textContent = '1x';
+                document.getElementById('pause-icon').className = 'fa-solid fa-pause text-[11px]';
+
+                const coopChip = document.getElementById('hud-coop-chip');
+                const pingBar = document.getElementById('room-ping-bar');
+                if (hasCoopFriend || saveData.roomCode) {
+                    coopChip.classList.remove('hidden');
+                    coopChip.textContent = saveData.roomCode ? `방 ${saveData.roomCode}` : '합동 지원';
+                } else {
+                    coopChip.classList.add('hidden');
+                }
+                if (saveData.roomCode) pingBar.classList.remove('hidden');
+                else pingBar.classList.add('hidden');
+
+                refreshDeckBar();
+                refreshHud();
+                launchWave();
+
+                requestAnimationFrame(() => {
+                    requestAnimationFrame(() => fitCanvasNow());
+                });
+
+                lastTs = performance.now();
+                if (rafId) cancelAnimationFrame(rafId);
+                rafId = requestAnimationFrame(loopTick);
+            } catch (_) {
+                showToast('전장 진입 중 오류가 발생했습니다.', 'error');
+            }
+        }
+
+        function retryMission() {
+            const key = battle && battle.diff ? battle.diff.key : 'easy';
+            document.getElementById('end-modal').classList.add('hidden');
+            startMission(key);
+        }
+
+        function backToLobbyFromEnd() {
+            document.getElementById('end-modal').classList.add('hidden');
+            document.getElementById('game-screen').classList.add('hidden');
+            document.getElementById('lobby-screen').classList.remove('hidden');
+            renderLobby();
+        }
+
+        function withdrawToLobby() {
+            if (!battle || !battle.active) {
+                backToLobbyFromEnd();
+                return;
+            }
+            openConfirm('작전 철수', '현재 전장에서 철수하고 로비로 돌아가시겠습니까?', () => {
+                finishBattle(false, true);
+            });
+        }
+
+        function toggleSpeed() {
+            if (!battle || !battle.active) return;
+            battle.speed = battle.speed === 1 ? 2 : 1;
+            const btn = document.getElementById('btn-speed');
+            btn.textContent = `${battle.speed}x`;
+            btn.classList.toggle('bg-amber-600', battle.speed === 2);
+            btn.classList.toggle('text-stone-950', battle.speed === 2);
+        }
+
+        function togglePause() {
+            if (!battle || !battle.active) return;
+            battle.paused = !battle.paused;
+            document.getElementById('pause-box').classList.toggle('hidden', !battle.paused);
+            document.getElementById('pause-icon').className = battle.paused
+                ? 'fa-solid fa-play text-amber-400 text-[11px]'
+                : 'fa-solid fa-pause text-[11px]';
+            if (!battle.paused) lastTs = performance.now();
+        }
+
+        function callNextWaveEarly() {
+            if (!battle || !battle.active || battle.waveRunning || battle.wave >= battle.totalWaves) return;
+            battle.gold += 20;
+            playSfx('coin');
+            launchWave();
+            refreshHud();
+        }
+
+        function buildWaveQueue(waveNum) {
+            const mult = Math.pow(1.18, waveNum - 1) * (battle.diff ? battle.diff.hpMult : 1);
+            const spdMult = battle.diff ? battle.diff.spdMult : 1;
+            const total = 6 + Math.floor(waveNum * 1.5);
+            const list = [];
+
+            for (let i = 0; i < total; i++) {
+                let kind = 'scout';
+                if (waveNum >= 3 && i % 4 === 2) kind = 'buggy';
+                if (waveNum >= 4 && i % 5 === 4) kind = 'tank';
+
+                const cfg = {
+                    scout: { hp: 56, spd: 86, reward: 12, score: 25, radius: 15, gap: 0.8 },
+                    buggy: { hp: 40, spd: 142, reward: 14, score: 35, radius: 13, gap: 0.55 },
+                    tank:  { hp: 170, spd: 56, reward: 24, score: 70, radius: 21, gap: 1.0 }
+                }[kind];
+
+                list.push({
+                    kind,
+                    maxHp: Math.round(cfg.hp * mult),
+                    hp: Math.round(cfg.hp * mult),
+                    speed: cfg.spd * spdMult,
+                    reward: cfg.reward + Math.floor(waveNum * 0.5),
+                    score: cfg.score,
+                    radius: cfg.radius,
+                    gap: cfg.gap
+                });
+            }
+
+            if (waveNum % 5 === 0 || waveNum === battle.totalWaves) {
+                list.push({
+                    kind: 'boss',
+                    maxHp: Math.round(640 * mult),
+                    hp: Math.round(640 * mult),
+                    speed: 48 * spdMult,
+                    reward: 90 + waveNum * 4,
+                    score: 250,
+                    radius: 27,
+                    gap: 1.4
+                });
+            }
+            return list;
+        }
+
+        function launchWave() {
+            if (!battle || battle.wave >= battle.totalWaves) return;
+            battle.wave += 1;
+            battle.waveRunning = true;
+            battle.spawnQueue = buildWaveQueue(battle.wave);
+            battle.spawnTimer = 0.35;
+            document.getElementById('btn-next-wave').classList.add('hidden');
+            refreshHud();
+        }
+
+        function getTowerStats(towerObj) {
+            const def = TOWER_DEFS.find(d => d.id === towerObj.id) || TOWER_DEFS[0];
+            const lv = towerObj.level || 1;
+            return {
+                def,
+                dmg: Math.round(def.dmg * (1 + (lv - 1) * 0.22)),
+                range: def.range + (lv - 1) * 8,
+                rate: Math.max(0.2, def.rate * Math.pow(0.95, lv - 1)),
+                income: Math.round((def.income || 0) * (1 + (lv - 1) * 0.25)),
+                upgradeCost: Math.round(def.cost * (0.75 + lv * 0.45)),
+                refund: Math.max(15, Math.round((towerObj.invested || def.cost) * 0.75))
+            };
+        }
+
+        function refreshHud() {
+            if (!battle) return;
+            document.getElementById('hud-lives').textContent = Math.max(0, battle.lives);
+            document.getElementById('hud-gold').textContent = Math.max(0, battle.gold);
+            document.getElementById('hud-wave').textContent = `${battle.wave}/${battle.totalWaves}`;
+            document.getElementById('hud-score').textContent = battle.score.toLocaleString();
+            refreshDeckBar();
+            if (battle.inspectedTower || battle.inspectedTitan) {
+                refreshInspector();
+            }
+        }
+
+        function refreshDeckBar() {
+            if (!battle) return;
+            const tBar = document.getElementById('battle-turret-bar');
+            const titanBar = document.getElementById('battle-titan-bar');
+            tBar.innerHTML = '';
+
+            for (let i = 0; i < 4; i++) {
+                const tid = saveData.equippedTowers[i];
+                const btn = document.createElement('button');
+                btn.type = 'button';
+
+                if (tid) {
+                    const def = TOWER_DEFS.find(d => d.id === tid) || TOWER_DEFS[0];
+                    const lv = saveData.towerLevels[tid] || 1;
+                    const selected = !battle.placingTitan && battle.selectedDeckId === tid;
+                    const afford = battle.gold >= def.cost;
+
+                    btn.className = `rounded-lg px-2 py-1 border flex items-center justify-between gap-1 text-left btn-press ${
+                        selected ? 'bg-amber-600/25 border-amber-400 ring-1 ring-amber-400/60' : 'bg-[#151a15] hover:bg-[#1f261e] border-[#364035]'
+                    } ${!afford ? 'opacity-65' : ''}`;
+                    btn.onclick = () => {
+                        ensureAudio();
+                        battle.selectedDeckId = tid;
+                        battle.placingTitan = false;
+                        closeInspector();
+                        refreshDeckBar();
+                    };
+                    btn.innerHTML = `
+                        <div class="flex items-center gap-1.5 min-w-0">
+                            <span class="text-[10px] font-tactical font-bold bg-black/50 text-amber-300 px-1 rounded">${i + 1}</span>
+                            <div class="w-6 h-6 rounded ${def.bg} flex items-center justify-center text-white text-xs shrink-0">
+                                <i class="fa-solid ${def.icon}"></i>
+                            </div>
+                            <div class="truncate">
+                                <div class="text-[11px] font-bold text-stone-100 truncate">${def.name.split(' ')[1] || def.name}</div>
+                                <div class="text-[9px] font-tactical text-stone-400">LV.${lv}</div>
+                            </div>
+                        </div>
+                        <span class="font-tactical font-bold text-xs shrink-0 ${afford ? 'text-amber-300' : 'text-red-400'}">${def.cost}$</span>
+                    `;
+                } else {
+                    btn.disabled = true;
+                    btn.className = 'rounded-lg px-2 py-1 border border-dashed border-[#2b332a] bg-[#111511] text-stone-600 text-[10px] font-tactical';
+                    btn.textContent = `SLOT ${i + 1}`;
+                }
+                tBar.appendChild(btn);
+            }
+
+            // 타이탄 버튼 (5번)
+            titanBar.innerHTML = '';
+            const tDef = TITAN_DEFS.find(d => d.id === saveData.equippedTitan) || TITAN_DEFS[0];
+            const tBtn = document.createElement('button');
+            tBtn.type = 'button';
+            tBtn.onclick = () => {
+                ensureAudio();
+                onTitanButtonPress();
+            };
+
+            if (battle.titan) {
+                const ultReady = battle.titanUltCooldown <= 0;
+                tBtn.className = `w-full h-full rounded-lg px-2 py-1 border flex flex-col justify-center text-left btn-press ${
+                    ultReady ? 'bg-red-700/45 border-red-400 text-white' : 'bg-[#261616] border-red-800 text-red-200'
+                }`;
+                tBtn.innerHTML = `
+                    <div class="text-[10px] font-bold truncate">${ultReady ? '궁극기 발동!' : '타이탄 가동중'}</div>
+                    <div class="text-[9px] font-tactical text-amber-300">${Math.ceil(battle.titan.left)}s • ${ultReady ? 'READY' : `${Math.ceil(battle.titanUltCooldown)}s`}</div>
+                `;
+            } else if (battle.titanCooldown > 0) {
+                tBtn.disabled = true;
+                tBtn.className = 'w-full h-full rounded-lg px-2 py-1 border border-red-950 bg-[#171111] text-red-400/70 text-left';
+                tBtn.innerHTML = `
+                    <div class="text-[10px] font-bold truncate">재투하 대기</div>
+                    <div class="text-[9px] font-tactical">${Math.ceil(battle.titanCooldown)}초</div>
+                `;
+            } else {
+                const canAfford = battle.gold >= tDef.cost;
+                tBtn.className = `w-full h-full rounded-lg px-2 py-1 border flex flex-col justify-center text-left btn-press ${
+                    battle.placingTitan ? 'bg-red-600 border-amber-300 text-white ring-2 ring-amber-300' : 'bg-[#241414] hover:bg-[#321b1b] border-red-600/70 text-red-100'
+                } ${!canAfford ? 'opacity-65' : ''}`;
+                tBtn.innerHTML = `
+                    <div class="text-[10px] font-bold truncate"><i class="fa-solid ${tDef.icon} mr-1 text-red-400"></i>${battle.placingTitan ? '패드 클릭!' : tDef.name.split(' ')[1]}</div>
+                    <div class="text-[9px] font-tactical ${canAfford ? 'text-amber-300' : 'text-red-400'}">${tDef.cost}$</div>
+                `;
+            }
+            titanBar.appendChild(tBtn);
+        }
+
+        function onTitanButtonPress() {
+            if (!battle || !battle.active) return;
+            if (battle.titan) {
+                if (battle.titanUltCooldown > 0) {
+                    showToast(`궁극기 쿨타임 ${Math.ceil(battle.titanUltCooldown)}초 남음`, 'warn');
+                    return;
+                }
+                triggerTitanUltimate();
+                return;
+            }
+            if (battle.titanCooldown > 0) {
+                showToast(`타이탄 재투하 대기 ${Math.ceil(battle.titanCooldown)}초 남음`, 'warn');
+                return;
+            }
+            const tDef = TITAN_DEFS.find(d => d.id === saveData.equippedTitan) || TITAN_DEFS[0];
+            if (battle.gold < tDef.cost) {
+                showToast(`타이탄 자금이 부족합니다! (${tDef.cost}$ 필요)`, 'error');
+                return;
+            }
+            battle.placingTitan = !battle.placingTitan;
+            closeInspector();
+            refreshDeckBar();
+            if (battle.placingTitan) {
+                showToast('전장의 빈 패드를 클릭해 타이탄을 강하시키세요!', 'info');
+            }
+        }
+
+        function deployTitanAtCell(col, row) {
+            const tDef = TITAN_DEFS.find(d => d.id === saveData.equippedTitan) || TITAN_DEFS[0];
+            if (battle.gold < tDef.cost) {
+                showToast(`자금이 부족합니다! (${tDef.cost}$ 필요)`, 'error');
+                return;
+            }
+            battle.gold -= tDef.cost;
+            battle.placingTitan = false;
+            const lv = saveData.titanLevels[tDef.id] || 1;
+            battle.titan = {
+                id: tDef.id,
+                col,
+                row,
+                x: col * TILE + TILE / 2,
+                y: row * TILE + TILE / 2,
+                level: lv,
+                invested: tDef.cost,
+                left: tDef.duration,
+                maxLeft: tDef.duration,
+                cd: 0,
+                angle: 0,
+                recoil: 0,
+                flash: 0
+            };
+            battle.titanUltCooldown = 1.5;
+            playSfx('ult');
+            spawnBoomParticles(battle.titan.x, battle.titan.y, 26);
+            pushFloatingText(battle.titan.x, battle.titan.y - 34, `${tDef.name} 강하!`, '#f87171');
+            refreshHud();
+        }
+
+        function triggerTitanUltimate() {
+            if (!battle || !battle.titan) return;
+            const tDef = TITAN_DEFS.find(d => d.id === battle.titan.id) || TITAN_DEFS[0];
+            const mult = 1 + (battle.titan.level - 1) * 0.25;
+            battle.titanUltCooldown = 10;
+            playSfx('ult');
+
+            if (tDef.id === 'titan_juggernaut') {
+                const targets = battle.enemies.slice(0, 10);
+                if (targets.length === 0) {
+                    splashDamage(battle.titan.x + 100, battle.titan.y, 110, Math.round(200 * mult));
+                } else {
+                    targets.forEach(en => splashDamage(en.x, en.y, 70, Math.round(170 * mult)));
+                }
+                pushFloatingText(battle.titan.x, battle.titan.y - 38, '전술 융단 폭격!', '#f87171');
+            } else if (tDef.id === 'titan_archangel') {
+                const top = [...battle.enemies].sort((a, b) => b.hp - a.hp).slice(0, 4);
+                top.forEach(en => {
+                    battle.beams.push({ x: en.x, y: en.y, life: 0.5 });
+                    splashDamage(en.x, en.y, 80, Math.round(250 * mult));
+                });
+                pushFloatingText(battle.titan.x, battle.titan.y - 38, '궤도 이온 스트라이크!', '#38bdf8');
+            } else {
+                battle.enemies.forEach(en => {
+                    en.slowFactor = Math.max(en.slowFactor, 0.8);
+                    en.slowTimer = Math.max(en.slowTimer, 3.5);
+                    hurtEnemy(en, Math.round(85 * mult), '#fbbf24');
+                });
+                battle.gold += 110;
+                pushFloatingText(battle.titan.x, battle.titan.y - 38, 'EMP + 110$ 보급!', '#fbbf24');
+            }
+            refreshHud();
+        }
+
+        function openTowerInspector(tower) {
+            battle.inspectedTitan = false;
+            battle.inspectedTower = tower;
+            refreshInspector();
+            document.getElementById('inspector-box').classList.remove('hidden');
+        }
+
+        function openTitanInspector() {
+            if (!battle || !battle.titan) return;
+            battle.inspectedTower = null;
+            battle.inspectedTitan = true;
+            refreshInspector();
+            document.getElementById('inspector-box').classList.remove('hidden');
+        }
+
+        function closeInspector() {
+            if (!battle) return;
+            battle.inspectedTower = null;
+            battle.inspectedTitan = false;
+            document.getElementById('inspector-box').classList.add('hidden');
+        }
+
+        function refreshInspector() {
+            if (!battle) return;
+            const actBtn = document.getElementById('insp-action-btn');
+            const actLabel = document.getElementById('insp-action-label');
+            const wdBtn = document.getElementById('insp-withdraw-btn');
+            const wdLabel = document.getElementById('insp-withdraw-label');
+
+            if (battle.inspectedTitan && battle.titan) {
+                const tDef = TITAN_DEFS.find(d => d.id === battle.titan.id) || TITAN_DEFS[0];
+                const dmg = Math.round(tDef.dmg * (1 + (battle.titan.level - 1) * 0.25));
+                const refund = Math.max(20, Math.round((battle.titan.invested || tDef.cost) * 0.75));
+                document.getElementById('insp-icon').className = `fa-solid ${tDef.icon}`;
+                document.getElementById('insp-title').textContent = tDef.name;
+                document.getElementById('insp-lv').textContent = `LV.${battle.titan.level}`;
+                document.getElementById('insp-info').textContent = `DMG ${dmg} | RNG ${tDef.range} | 잔여 ${Math.ceil(battle.titan.left)}s`;
+
+                actBtn.disabled = battle.titanUltCooldown > 0;
+                actLabel.textContent = battle.titanUltCooldown > 0 ? `궁극기 ${Math.ceil(battle.titanUltCooldown)}s` : '궁극기 발동';
+                wdBtn.disabled = false;
+                wdLabel.textContent = `철수(회수) +${refund}$`;
+                return;
+            }
+
+            const t = battle.inspectedTower;
+            if (!t) return;
+            const st = getTowerStats(t);
+            document.getElementById('insp-icon').className = `fa-solid ${st.def.icon}`;
+            document.getElementById('insp-title').textContent = st.def.name;
+            document.getElementById('insp-lv').textContent = `LV.${t.level}`;
+            document.getElementById('insp-info').textContent = st.def.kind === 'mine'
+                ? `생산 +${st.income}$ / ${st.rate.toFixed(1)}s`
+                : `DMG ${st.dmg} | RNG ${st.range}`;
+
+            if (t.level >= 5) {
+                actBtn.disabled = true;
+                actLabel.textContent = '최대 레벨 (LV.5)';
+            } else {
+                actBtn.disabled = battle.gold < st.upgradeCost;
+                actLabel.textContent = `강화 (${st.upgradeCost}$)`;
+            }
+            wdBtn.disabled = false;
+            wdLabel.textContent = `철수(회수) +${st.refund}$`;
+        }
+
+        function handleInspectorPrimary() {
+            if (!battle || !battle.active) return;
+            if (battle.inspectedTitan && battle.titan) {
+                triggerTitanUltimate();
+                return;
+            }
+            const t = battle.inspectedTower;
+            if (!t || t.level >= 5) return;
+            const st = getTowerStats(t);
+            if (battle.gold < st.upgradeCost) return;
+            battle.gold -= st.upgradeCost;
+            t.invested += st.upgradeCost;
+            t.level += 1;
+            playSfx('build');
+            pushFloatingText(t.x, t.y - 24, `LV.${t.level} 강화!`, '#fde047');
+            refreshHud();
+        }
+
+        function withdrawSelectedUnit() {
+            if (!battle || !battle.active) return;
+            if (battle.inspectedTitan && battle.titan) {
+                const tDef = TITAN_DEFS.find(d => d.id === battle.titan.id) || TITAN_DEFS[0];
+                const refund = Math.max(20, Math.round((battle.titan.invested || tDef.cost) * 0.75));
+                battle.gold += refund;
+                playSfx('coin');
+                pushFloatingText(battle.titan.x, battle.titan.y - 26, `타이탄 철수 +${refund}$`, '#fbbf24');
+                battle.titan = null;
+                battle.titanCooldown = Math.max(6, Math.round(tDef.cooldown * 0.35));
+                closeInspector();
+                refreshHud();
+                return;
+            }
+
+            const t = battle.inspectedTower;
+            if (!t) return;
+            const st = getTowerStats(t);
+            battle.gold += st.refund;
+            battle.towers = battle.towers.filter(item => item !== t);
+            playSfx('coin');
+            pushFloatingText(t.x, t.y - 22, `철수 +${st.refund}$`, '#fbbf24');
+            closeInspector();
+            refreshHud();
+        }
+
+        function cellFromClient(clientX, clientY) {
+            const pt = toLogicalCoords(clientX, clientY);
+            const col = Math.floor(pt.x / TILE);
+            const row = Math.floor(pt.y / TILE);
+            if (col < 0 || col >= COLS || row < 0 || row >= ROWS) return null;
+            return { col, row };
+        }
+
+        canvas.addEventListener('mousemove', (e) => {
+            if (battle && battle.active) {
+                battle.hoverCell = cellFromClient(e.clientX, e.clientY);
+            }
+        });
+
+        canvas.addEventListener('contextmenu', (e) => {
+            e.preventDefault();
+            if (!battle || !battle.active || battle.paused) return;
+            const cell = cellFromClient(e.clientX, e.clientY);
+            if (!cell) return;
+
+            if (battle.titan && battle.titan.col === cell.col && battle.titan.row === cell.row) {
+                battle.inspectedTitan = true;
+                battle.inspectedTower = null;
+                withdrawSelectedUnit();
+                return;
+            }
+
+            const found = battle.towers.find(t => t.col === cell.col && t.row === cell.row && !t.ally);
+            if (found) {
+                battle.inspectedTower = found;
+                battle.inspectedTitan = false;
+                withdrawSelectedUnit();
+            }
+        });
+
+        canvas.addEventListener('click', (e) => {
+            if (!battle || !battle.active || battle.paused) return;
+            ensureAudio();
+            const cell = cellFromClient(e.clientX, e.clientY);
+            if (!cell) {
+                closeInspector();
+                return;
+            }
+
+            if (battle.titan && battle.titan.col === cell.col && battle.titan.row === cell.row) {
+                openTitanInspector();
+                return;
+            }
+
+            const existing = battle.towers.find(t => t.col === cell.col && t.row === cell.row);
+            if (existing) {
+                if (existing.ally) {
+                    showToast('전우 지원 타워입니다.', 'info');
+                } else {
+                    openTowerInspector(existing);
+                }
+                return;
+            }
+
+            if (pathSet.has(`${cell.col},${cell.row}`)) {
+                closeInspector();
+                showToast('이동 경로 위에는 건설할 수 없습니다.', 'warn');
+                return;
+            }
+
+            if (battle.placingTitan) {
+                deployTitanAtCell(cell.col, cell.row);
+                return;
+            }
+
+            if (battle.inspectedTower || battle.inspectedTitan) {
+                closeInspector();
+                return;
+            }
+
+            const deckId = battle.selectedDeckId || saveData.equippedTowers[0] || 'archer';
+            const def = TOWER_DEFS.find(d => d.id === deckId) || TOWER_DEFS[0];
+            if (battle.gold < def.cost) {
+                showToast(`자금이 부족합니다! (${def.cost}$ 필요)`, 'error');
+                return;
+            }
+
+            battle.gold -= def.cost;
+            const lv = saveData.towerLevels[def.id] || 1;
+            const towerObj = {
+                id: def.id,
+                col: cell.col,
+                row: cell.row,
+                x: cell.col * TILE + TILE / 2,
+                y: cell.row * TILE + TILE / 2,
+                level: lv,
+                invested: def.cost,
+                cd: 0,
+                angle: 0,
+                recoil: 0,
+                flash: 0,
+                ally: false
+            };
+            battle.towers.push(towerObj);
+            playSfx('build');
+            pushFloatingText(towerObj.x, towerObj.y - 24, `${def.name.split(' ')[1] || def.name} 설치`, '#fde047');
+            refreshHud();
+        });
+
+        /* =========================================================
+           6. 시뮬레이션 업데이트 및 렌더링 루프
+        ========================================================= */
+        function loopTick(ts) {
+            if (!battle || !battle.active) return;
+            try {
+                if (!lastTs) lastTs = ts;
+                const dt = Math.min(Math.max((ts - lastTs) / 1000, 0), 0.1);
+                lastTs = ts;
+
+                if (!battle.paused) {
+                    stepSimulation(dt * battle.speed);
+                }
+                drawBattle();
+            } catch (err) {
+                showToast('전투 프레임 보호 작동 중', 'warn');
+            }
+            if (battle && battle.active) {
+                rafId = requestAnimationFrame(loopTick);
+            }
+        }
+
+        function stepSimulation(dt) {
+            if (!battle || !battle.active) return;
+
+            if (battle.titanCooldown > 0) {
+                battle.titanCooldown = Math.max(0, battle.titanCooldown - dt);
+            }
+            if (battle.titanUltCooldown > 0) {
+                battle.titanUltCooldown = Math.max(0, battle.titanUltCooldown - dt);
+            }
+
+            // 합동 지원 주기 포격
+            if (battle.hasCoopFriend) {
+                battle.coopSupportTimer -= dt;
+                if (battle.coopSupportTimer <= 0) {
+                    battle.coopSupportTimer = 14;
+                    if (battle.enemies.length > 0) {
+                        const target = battle.enemies[0];
+                        splashDamage(target.x, target.y, 70, 65);
+                        pushFloatingText(target.x, target.y - 28, '전우 지원 포격!', '#34d399');
+                    }
+                }
+            }
+
+            // 웨이브 스폰 처리
+            if (battle.waveRunning) {
+                if (battle.spawnQueue.length > 0) {
+                    battle.spawnTimer -= dt;
+                    if (battle.spawnTimer <= 0) {
+                        const next = battle.spawnQueue.shift();
+                        battle.enemies.push({
+                            ...next,
+                            x: pathPoints[0].x,
+                            y: pathPoints[0].y,
+                            wpIndex: 1,
+                            angle: 0,
+                            slowFactor: 0,
+                            slowTimer: 0
+                        });
+                        battle.spawnTimer = next.gap || 0.8;
+                    }
+                } else if (battle.enemies.length === 0) {
+                    battle.waveRunning = false;
+                    battle.gold += 35;
+                    refreshHud();
+
+                    if (battle.wave >= battle.totalWaves) {
+                        finishBattle(true, false);
+                        return;
+                    } else {
+                        battle.waveWait = 2.0;
+                        document.getElementById('btn-next-wave').classList.remove('hidden');
+                    }
+                }
+            } else if (battle.wave < battle.totalWaves) {
+                battle.waveWait -= dt;
+                if (battle.waveWait <= 0) {
+                    launchWave();
+                }
+            }
+
+            // 적 이동
+            for (let i = battle.enemies.length - 1; i >= 0; i--) {
+                const e = battle.enemies[i];
+                if (e.slowTimer > 0) {
+                    e.slowTimer = Math.max(0, e.slowTimer - dt);
+                    if (e.slowTimer === 0) e.slowFactor = 0;
+                }
+                const wp = pathPoints[e.wpIndex];
+                if (!wp) {
+                    battle.enemies.splice(i, 1);
+                    battle.lives -= 1;
+                    refreshHud();
+                    if (battle.lives <= 0) {
+                        finishBattle(false, false);
+                        return;
+                    }
+                    continue;
+                }
+                const dx = wp.x - e.x;
+                const dy = wp.y - e.y;
+                const dist = Math.hypot(dx, dy);
+                const spd = e.speed * (1 - e.slowFactor);
+                const step = spd * dt;
+
+                if (dist > 0.001) e.angle = Math.atan2(dy, dx);
+                if (step >= dist) {
+                    e.x = wp.x;
+                    e.y = wp.y;
+                    e.wpIndex += 1;
+                } else {
+                    e.x += (dx / dist) * step;
+                    e.y += (dy / dist) * step;
+                }
+            }
+
+            // 타워 공격 / 자금 채굴
+            battle.towers.forEach(t => {
+                t.recoil = Math.max(0, t.recoil - dt * 28);
+                t.flash = Math.max(0, t.flash - dt);
+                t.cd -= dt;
+
+                const st = getTowerStats(t);
+                if (st.def.kind === 'mine') {
+                    if (t.cd <= 0) {
+                        t.cd = st.rate;
+                        battle.gold += st.income;
+                        battle.score += 10;
+                        playSfx('coin');
+                        pushFloatingText(t.x, t.y - 22, `+${st.income}$`, '#34d399');
+                        refreshHud();
+                    }
+                    return;
+                }
+
+                const target = pickTarget(t.x, t.y, st.range);
+                if (target) {
+                    t.angle = Math.atan2(target.y - t.y, target.x - t.x);
+                    if (t.cd <= 0) {
+                        t.cd = st.rate;
+                        t.recoil = 5;
+                        t.flash = 0.07;
+                        fireFromUnit(t.x, t.y, t.angle, st, target);
+                    }
+                }
+            });
+
+            // 타이탄 공격 및 수명
+            if (battle.titan) {
+                const tt = battle.titan;
+                const tDef = TITAN_DEFS.find(d => d.id === tt.id) || TITAN_DEFS[0];
+                tt.left -= dt;
+                tt.recoil = Math.max(0, tt.recoil - dt * 24);
+                tt.flash = Math.max(0, tt.flash - dt);
+                tt.cd -= dt;
+
+                if (tt.left <= 0) {
+                    pushFloatingText(tt.x, tt.y - 30, '타이탄 작전 종료', '#fca5a5');
+                    battle.titan = null;
+                    battle.titanCooldown = tDef.cooldown;
+                    if (battle.inspectedTitan) closeInspector();
+                    refreshDeckBar();
+                } else {
+                    const target = pickTarget(tt.x, tt.y, tDef.range);
+                    if (target) {
+                        tt.angle = Math.atan2(target.y - tt.y, target.x - tt.x);
+                        if (tt.cd <= 0) {
+                            tt.cd = Math.max(0.25, tDef.rate * Math.pow(0.94, tt.level - 1));
+                            tt.recoil = 6;
+                            tt.flash = 0.08;
+                            const dmg = Math.round(tDef.dmg * (1 + (tt.level - 1) * 0.25));
+                            fireFromUnit(tt.x, tt.y, tt.angle, {
+                                def: { kind: 'splash', splash: 68, color: tDef.color, speed: 820 },
+                                dmg
+                            }, target);
+                        }
+                    }
+                }
+            }
+
+            // 투사체 이동
+            for (let i = battle.projectiles.length - 1; i >= 0; i--) {
+                const p = battle.projectiles[i];
+                let tx = p.tx;
+                let ty = p.ty;
+                if (p.target && battle.enemies.includes(p.target)) {
+                    tx = p.target.x;
+                    ty = p.target.y;
+                    p.tx = tx;
+                    p.ty = ty;
+                }
+                const dx = tx - p.x;
+                const dy = ty - p.y;
+                const dist = Math.hypot(dx, dy);
+                const step = p.speed * dt;
+                p.angle = Math.atan2(dy, dx);
+
+                if (step >= dist || dist < 6) {
+                    if (p.kind === 'splash') {
+                        splashDamage(tx, ty, p.splash || 65, p.dmg);
+                    } else if (p.target && battle.enemies.includes(p.target)) {
+                        if (p.kind === 'frost') {
+                            p.target.slowFactor = Math.max(p.target.slowFactor, p.slow || 0.45);
+                            p.target.slowTimer = Math.max(p.target.slowTimer, p.slowTime || 2.2);
+                        }
+                        hurtEnemy(p.target, p.dmg, p.color);
+                    }
+                    battle.projectiles.splice(i, 1);
+                } else {
+                    p.x += (dx / dist) * step;
+                    p.y += (dy / dist) * step;
+                }
+            }
+
+            // 이펙트 갱신
+            battle.particles = battle.particles.filter(pt => {
+                pt.x += pt.vx * dt;
+                pt.y += pt.vy * dt;
+                pt.life -= dt;
+                return pt.life > 0;
+            });
+            battle.beams = battle.beams.filter(b => {
+                b.life -= dt;
+                return b.life > 0;
+            });
+            battle.texts = battle.texts.filter(ft => {
+                ft.y -= 24 * dt;
+                ft.life -= dt;
+                return ft.life > 0;
+            });
+
+            if (battle.inspectedTower || battle.inspectedTitan) {
+                refreshInspector();
+            }
+        }
+
+        function pickTarget(x, y, range) {
+            let best = null;
+            let bestScore = -Infinity;
+            for (const e of battle.enemies) {
+                const d = Math.hypot(e.x - x, e.y - y);
+                if (d <= range) {
+                    const wp = pathPoints[e.wpIndex];
+                    const rem = wp ? Math.hypot(wp.x - e.x, wp.y - e.y) : 0;
+                    const prog = e.wpIndex * 1000 - rem;
+                    if (prog > bestScore) {
+                        bestScore = prog;
+                        best = e;
+                    }
+                }
+            }
+            return best;
+        }
+
+        function fireFromUnit(x, y, angle, st, target) {
+            const def = st.def;
+            if (def.kind === 'chain') {
+                playSfx('shot');
+                const chainTargets = [target];
+                let cur = target;
+                for (let c = 1; c < (def.chains || 3); c++) {
+                    let next = null;
+                    let minD = 140;
+                    for (const e of battle.enemies) {
+                        if (!chainTargets.includes(e)) {
+                            const d = Math.hypot(e.x - cur.x, e.y - cur.y);
+                            if (d < minD) {
+                                minD = d;
+                                next = e;
+                            }
+                        }
+                    }
+                    if (next) {
+                        chainTargets.push(next);
+                        cur = next;
+                    } else {
+                        break;
+                    }
+                }
+                battle.beams.push({
+                    chain: [{ x, y }, ...chainTargets.map(e => ({ x: e.x, y: e.y }))],
+                    life: 0.16
+                });
+                chainTargets.forEach((e, idx) => {
+                    hurtEnemy(e, Math.max(5, Math.round(st.dmg * Math.pow(0.8, idx))), '#c084fc');
+                });
+                return;
+            }
+
+            playSfx(def.kind === 'splash' ? 'boom' : 'shot');
+            battle.projectiles.push({
+                x: x + Math.cos(angle) * 20,
+                y: y + Math.sin(angle) * 20,
+                tx: target.x,
+                ty: target.y,
+                target,
+                kind: def.kind,
+                dmg: st.dmg,
+                speed: def.speed || 760,
+                color: def.color || '#fde047',
+                angle,
+                splash: def.splash || 0,
+                slow: def.slow || 0,
+                slowTime: def.slowTime || 0
+            });
+        }
+
+        function splashDamage(x, y, radius, dmg) {
+            playSfx('boom');
+            spawnBoomParticles(x, y, radius * 0.45);
+            for (let i = battle.enemies.length - 1; i >= 0; i--) {
+                const e = battle.enemies[i];
+                if (Math.hypot(e.x - x, e.y - y) <= radius) {
+                    hurtEnemy(e, dmg, '#fb923c');
+                }
+            }
+        }
+
+        function hurtEnemy(enemy, amount, color) {
+            if (!battle || !enemy) return;
+            const idx = battle.enemies.indexOf(enemy);
+            if (idx === -1) return;
+
+            enemy.hp -= amount;
+            pushFloatingText(enemy.x, enemy.y - 16, `-${amount}`, color || '#ffffff');
+
+            if (enemy.hp <= 0) {
+                battle.enemies.splice(idx, 1);
+                battle.kills += 1;
+                battle.gold += enemy.reward;
+                battle.score += enemy.score;
+                spawnBoomParticles(enemy.x, enemy.y, enemy.radius);
+                pushFloatingText(enemy.x, enemy.y - 28, `+${enemy.reward}$`, '#fbbf24');
+                refreshHud();
+            }
+        }
+
+        function spawnBoomParticles(x, y, rad) {
+            for (let i = 0; i < 12; i++) {
+                const a = Math.random() * Math.PI * 2;
+                const spd = 30 + Math.random() * (rad * 3);
+                battle.particles.push({
+                    x,
+                    y,
+                    vx: Math.cos(a) * spd,
+                    vy: Math.sin(a) * spd,
+                    color: i % 2 === 0 ? '#f97316' : '#facc15',
+                    size: 3 + Math.random() * 3,
+                    life: 0.35 + Math.random() * 0.15
+                });
+            }
+        }
+
+        function pushFloatingText(x, y, text, color) {
+            if (!battle) return;
+            battle.texts.push({ x, y, text, color, life: 0.7 });
+        }
+
+        function finishBattle(victory, aborted) {
+            if (!battle) return;
+            battle.active = false;
+            battle.paused = false;
+            if (rafId) cancelAnimationFrame(rafId);
+            closeInspector();
+            document.getElementById('pause-box').classList.add('hidden');
+
+            const diff = battle.diff || DIFF_MAP.easy;
+            const earnedGems = victory ? diff.gems + Math.floor(battle.kills * 0.5) : (aborted ? 0 : Math.floor(battle.kills * 0.25));
+            const earnedTickets = victory ? diff.tickets : 0;
+
+            if (victory) saveData.stats.wins += 1;
+            saveData.stats.kills += battle.kills;
+            saveData.stats.bestWave = Math.max(saveData.stats.bestWave, battle.wave);
+            saveData.gems += earnedGems;
+            saveData.supplyTickets += earnedTickets;
+            persistSave();
+
+            if (aborted) {
+                document.getElementById('game-screen').classList.add('hidden');
+                document.getElementById('lobby-screen').classList.remove('hidden');
+                renderLobby();
+                showToast('작전을 철수하고 로비로 복귀했습니다.', 'info');
+                return;
+            }
+
+            const card = document.getElementById('end-card');
+            const title = document.getElementById('end-title');
+            const sub = document.getElementById('end-sub');
+            const iconWrap = document.getElementById('end-icon-wrap');
+            const icon = document.getElementById('end-icon');
+
+            if (victory) {
+                card.className = 'tactical-card rounded-2xl p-6 max-w-md w-full text-center border-2 border-emerald-500';
+                title.className = 'text-2xl font-military text-emerald-400 mb-1';
+                title.textContent = 'MISSION VICTORY';
+                sub.textContent = '모든 적 웨이브를 격퇴하고 기지를 방어했습니다!';
+                iconWrap.className = 'w-14 h-14 rounded-xl mx-auto mb-3 flex items-center justify-center text-2xl bg-emerald-950 text-emerald-400';
+                icon.className = 'fa-solid fa-trophy';
+            } else {
+                card.className = 'tactical-card rounded-2xl p-6 max-w-md w-full text-center border-2 border-red-600';
+                title.className = 'text-2xl font-military text-red-400 mb-1';
+                title.textContent = 'DEFENSE BREACHED';
+                sub.textContent = '기지 방어선이 돌파되었습니다. 다시 도전해보세요!';
+                iconWrap.className = 'w-14 h-14 rounded-xl mx-auto mb-3 flex items-center justify-center text-2xl bg-red-950 text-red-400';
+                icon.className = 'fa-solid fa-skull-crossbones';
+            }
+
+            document.getElementById('end-diff').textContent = diff.label;
+            document.getElementById('end-wave').textContent = `${battle.wave} / ${battle.totalWaves}`;
+            document.getElementById('end-score-kills').textContent = `${battle.score.toLocaleString()} / ${battle.kills}`;
+            document.getElementById('end-gems').textContent = earnedGems;
+            document.getElementById('end-tickets').textContent = earnedTickets;
+            document.getElementById('end-modal').classList.remove('hidden');
+        }
+
+        function drawBattle() {
+            if (!bgReady) renderBattlefieldTerrain();
+            ctx.drawImage(bgOffscreen, 0, 0);
+            if (!battle) return;
+
+            // 호버 패드 사거리 가이드
+            if (battle.hoverCell && !battle.inspectedTower && !battle.inspectedTitan) {
+                const { col, row } = battle.hoverCell;
+                const occupied = battle.towers.some(t => t.col === col && t.row === row) ||
+                    (battle.titan && battle.titan.col === col && battle.titan.row === row);
+                if (!pathSet.has(`${col},${row}`) && !occupied) {
+                    const cx = col * TILE + TILE / 2;
+                    const cy = row * TILE + TILE / 2;
+                    const tDef = TITAN_DEFS.find(d => d.id === saveData.equippedTitan) || TITAN_DEFS[0];
+                    const deckDef = TOWER_DEFS.find(d => d.id === battle.selectedDeckId) || TOWER_DEFS[0];
+                    const rng = battle.placingTitan ? tDef.range : deckDef.range;
+
+                    ctx.save();
+                    ctx.beginPath();
+                    ctx.arc(cx, cy, rng, 0, Math.PI * 2);
+                    ctx.fillStyle = battle.placingTitan ? 'rgba(239, 68, 68, 0.12)' : 'rgba(251, 191, 36, 0.08)';
+                    ctx.fill();
+                    ctx.strokeStyle = battle.placingTitan ? '#ef4444' : '#fbbf24';
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(col * TILE + 6, row * TILE + 6, TILE - 12, TILE - 12);
+                    ctx.restore();
+                }
+            }
+
+            // 선택 타워 사거리
+            if (battle.inspectedTower) {
+                const st = getTowerStats(battle.inspectedTower);
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(battle.inspectedTower.x, battle.inspectedTower.y, st.range, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(251, 191, 36, 0.1)';
+                ctx.fill();
+                ctx.strokeStyle = '#fbbf24';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            // 타워 그리기
+            battle.towers.forEach(t => {
+                const def = TOWER_DEFS.find(d => d.id === t.id) || TOWER_DEFS[0];
+                ctx.save();
+                ctx.translate(t.x, t.y);
+                ctx.fillStyle = '#242a23';
+                ctx.strokeStyle = t.ally ? '#10b981' : (t === battle.inspectedTower ? '#fbbf24' : '#4b5748');
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(0, 0, 24, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.save();
+                if (def.kind !== 'mine') ctx.rotate(t.angle);
+                ctx.translate(-t.recoil, 0);
+                if (def.kind !== 'mine') {
+                    ctx.fillStyle = '#71717a';
+                    ctx.fillRect(6, -4, 21, 8);
+                }
+                ctx.fillStyle = t.ally ? '#065f46' : '#3f4c3c';
+                ctx.beginPath();
+                ctx.roundRect(-13, -13, 26, 26, 5);
+                ctx.fill();
+                if (t.flash > 0 && def.kind !== 'mine') {
+                    ctx.fillStyle = '#fef08a';
+                    ctx.beginPath();
+                    ctx.arc(28, 0, 7, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.restore();
+
+                // 레벨 점
+                for (let l = 0; l < Math.min(5, t.level); l++) {
+                    ctx.fillStyle = '#fbbf24';
+                    ctx.beginPath();
+                    ctx.arc(-((Math.min(5, t.level) - 1) * 4) + l * 8, 29, 2.2, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.restore();
+            });
+
+            // 타이탄 그리기
+            if (battle.titan) {
+                const tt = battle.titan;
+                const tDef = TITAN_DEFS.find(d => d.id === tt.id) || TITAN_DEFS[0];
+                ctx.save();
+                ctx.translate(tt.x, tt.y);
+
+                ctx.beginPath();
+                ctx.arc(0, 0, tDef.range, 0, Math.PI * 2);
+                ctx.strokeStyle = 'rgba(239, 68, 68, 0.24)';
+                ctx.lineWidth = 1.5;
+                ctx.setLineDash([7, 5]);
+                ctx.stroke();
+                ctx.setLineDash([]);
+
+                ctx.fillStyle = '#18181b';
+                ctx.strokeStyle = tDef.color;
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                ctx.roundRect(-30, -30, 60, 60, 10);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.save();
+                ctx.rotate(tt.angle);
+                ctx.translate(-tt.recoil, 0);
+                ctx.fillStyle = '#52525b';
+                ctx.fillRect(10, -13, 28, 6);
+                ctx.fillRect(10, 7, 28, 6);
+                ctx.fillStyle = tDef.color;
+                ctx.beginPath();
+                ctx.arc(0, 0, 10, 0, Math.PI * 2);
+                ctx.fill();
+                if (tt.flash > 0) {
+                    ctx.fillStyle = '#fef08a';
+                    ctx.beginPath();
+                    ctx.arc(39, -10, 7, 0, Math.PI * 2);
+                    ctx.arc(39, 10, 7, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.restore();
+
+                const ratio = Math.max(0, tt.left / tt.maxLeft);
+                ctx.fillStyle = '#090a09';
+                ctx.fillRect(-28, -40, 56, 5);
+                ctx.fillStyle = '#ef4444';
+                ctx.fillRect(-28, -40, 56 * ratio, 5);
+                ctx.restore();
+            }
+
+            // 적 그리기
+            battle.enemies.forEach(e => {
+                ctx.save();
+                ctx.translate(e.x, e.y);
+                ctx.save();
+                ctx.rotate(e.angle);
+
+                if (e.kind === 'boss') {
+                    ctx.fillStyle = '#7f1d1d';
+                    ctx.strokeStyle = '#fca5a5';
+                    ctx.lineWidth = 1.5;
+                    ctx.beginPath();
+                    ctx.roundRect(-24, -15, 48, 30, 5);
+                    ctx.fill();
+                    ctx.stroke();
+                } else if (e.kind === 'tank') {
+                    ctx.fillStyle = '#475569';
+                    ctx.beginPath();
+                    ctx.roundRect(-18, -11, 36, 22, 3);
+                    ctx.fill();
+                } else if (e.kind === 'buggy') {
+                    ctx.fillStyle = '#92400e';
+                    ctx.beginPath();
+                    ctx.roundRect(-13, -7, 26, 14, 4);
+                    ctx.fill();
+                } else {
+                    ctx.fillStyle = '#4e5a3e';
+                    ctx.beginPath();
+                    ctx.roundRect(-15, -10, 30, 20, 3);
+                    ctx.fill();
+                }
+
+                if (e.slowTimer > 0) {
+                    ctx.fillStyle = 'rgba(56, 189, 248, 0.35)';
+                    ctx.beginPath();
+                    ctx.arc(0, 0, e.radius * 1.15, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.restore();
+
+                const bw = Math.max(26, e.radius * 2);
+                const hpRatio = Math.max(0, e.hp / e.maxHp);
+                ctx.fillStyle = 'rgba(10, 12, 10, 0.85)';
+                ctx.fillRect(-bw / 2, -e.radius - 12, bw, 5);
+                ctx.fillStyle = hpRatio > 0.5 ? '#10b981' : (hpRatio > 0.25 ? '#f59e0b' : '#ef4444');
+                ctx.fillRect(-bw / 2, -e.radius - 12, bw * hpRatio, 5);
+                ctx.restore();
+            });
+
+            // 빔 및 체인 라이트닝
+            battle.beams.forEach(b => {
+                ctx.save();
+                ctx.globalAlpha = Math.min(1, b.life * 2.2);
+                if (b.chain && b.chain.length > 1) {
+                    ctx.strokeStyle = '#d8b4fe';
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    ctx.moveTo(b.chain[0].x, b.chain[0].y);
+                    for (let i = 1; i < b.chain.length; i++) ctx.lineTo(b.chain[i].x, b.chain[i].y);
+                    ctx.stroke();
+                } else {
+                    const grad = ctx.createLinearGradient(b.x, 0, b.x, b.y);
+                    grad.addColorStop(0, 'rgba(56, 189, 248, 0.1)');
+                    grad.addColorStop(1, 'rgba(56, 189, 248, 0.95)');
+                    ctx.fillStyle = grad;
+                    ctx.fillRect(b.x - 14, 0, 28, b.y);
+                }
+                ctx.restore();
+            });
+
+            // 투사체
+            battle.projectiles.forEach(p => {
+                ctx.save();
+                ctx.translate(p.x, p.y);
+                ctx.rotate(p.angle || 0);
+                ctx.fillStyle = p.color;
+                ctx.fillRect(-7, -2, 14, 4);
+                ctx.restore();
+            });
+
+            // 파티클
+            battle.particles.forEach(pt => {
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, pt.life * 2.2);
+                ctx.fillStyle = pt.color;
+                ctx.beginPath();
+                ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            });
+
+            // 플로팅 텍스트
+            ctx.font = 'bold 13px "Rajdhani", sans-serif';
+            ctx.textAlign = 'center';
+            battle.texts.forEach(ft => {
+                ctx.save();
+                ctx.globalAlpha = Math.min(1, ft.life * 1.6);
+                ctx.fillStyle = '#090a09';
+                ctx.fillText(ft.text, ft.x + 1, ft.y + 1);
+                ctx.fillStyle = ft.color;
+                ctx.fillText(ft.text, ft.x, ft.y);
+                ctx.restore();
+            });
+        }
+
+        /* =========================================================
+           7. 초기화 부트스트랩
+        ========================================================= */
+        window.addEventListener('DOMContentLoaded', () => {
+            loadSave();
+            renderBattlefieldTerrain();
+            renderLobby();
+        });
+    </script>
+</body>
+</html>
